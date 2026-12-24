@@ -1,0 +1,35 @@
+{
+  "name": "macja-dhe-miu",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node scripts/test.js",
+    "levels": "node scripts/make-levels.js",
+    "sync": "node scripts/build.js && cap sync",
+    "sync:android": "node scripts/build.js && cap sync android",
+    "sync:ios": "node scripts/build.js && cap sync ios",
+    "android": "npm run sync:android && cap open android",
+    "ios": "npm run sync:ios && cap open ios",
+    "build:poki": "node scripts/build.js --poki",
+    "build:online": "node scripts/build.js --online"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/preferences": "^8.0.2",
+    "@capacitor/splash-screen": "^8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
+    "@fontsource/baloo-2": "^5.3.1",
+    "esbuild": "^0.28.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

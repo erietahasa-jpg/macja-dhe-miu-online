@@ -1,0 +1,182 @@
+// Logjika e lojës, pa grafikë. Përdoret nga loja, nga gjeneruesi dhe nga testi automatik.
+export const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // lart, djathtas, poshtë, majtas
+export const MOUSE_SPEED = 4.4;
+export const GATE_OPEN = 3.2, GATE_CLOSED = 2.2;
+const BOOST = 1.45, POWER_TIME = 5, READY_TIME = 1.4, HIT = 0.62;
+
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class Game {
+  constructor(level, seed = 1, lives = 3) {
+    this.level = level;
+    this.w = level.rows[0].length;
+    this.h = level.rows.length;
+    this.rand = rng(seed);
+    this.wall = []; this.gates = []; this.items = new Map(); this.tunnels = {}; this.catStarts = [];
+    level.rows.forEach((row, y) => [...row].forEach((c, x) => {
+      const i = y * this.w + x;
+      this.wall[i] = c === '#';
+      if (c === 'M') this.start = { x, y };
+      else if (c === 'E') this.exit = { x, y };
+      else if (c === 'G') this.gates.push(i);
+      else if ('oPL'.includes(c)) this.items.set(i, c);
+      else if (c === 'a' || c === 'b') (this.tunnels[c] ||= []).push(i);
+      else if ('SCA'.includes(c)) this.catStarts.push({ type: c, x, y });
+    }));
+    this.gateSet = new Set(this.gates);
+    this.link = {};
+    for (const [p, q] of Object.values(this.tunnels)) { this.link[p] = q; this.link[q] = p; }
+    this.total = [...this.items.values()].filter(c => c === 'o').length;
+    this.got = 0; this.lives = lives; this.time = 0; this.clock = 0;
+    this.state = 'ready'; // ready | play | won | lost
+    this.events = [];
+    this.reset();
+  }
+  reset() {
+    this.ready = READY_TIME; this.state = 'ready'; this.boost = 0; this.freeze = 0;
+    this.mouse = { ...this.start, dir: -1, want: -1, p: 0, face: 0 };
+    this.cats = this.catStarts.map((c, i) => ({ ...c, dir: -1, p: 0, face: 2, alert: 0, t: i * 1.5 }));
+  }
+  get gatesOpen() { return this.clock % (GATE_OPEN + GATE_CLOSED) < GATE_OPEN; }
+  get gateWarn() { const t = this.clock % (GATE_OPEN + GATE_CLOSED); return t > GATE_OPEN - 0.8 && t < GATE_OPEN; }
+  get exitOpen() { return this.got >= this.total; }
+  open(x, y) {
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return false;
+    const i = y * this.w + x;
+    return !this.wall[i] && (this.gatesOpen || !this.gateSet.has(i));
+  }
+  can(e, d) { return d >= 0 && this.open(e.x + DIRS[d][0], e.y + DIRS[d][1]); }
+  pos(e) { const d = e.dir < 0 ? [0, 0] : DIRS[e.dir]; return { x: e.x + d[0] * e.p, y: e.y + d[1] * e.p }; }
+  steer(d) { this.mouse.want = d; }
+  revive() { this.lives = 1; this.reset(); }
+
+  // Largësia në hapa nga (tx,ty) te çdo qelizë
+  dist(tx, ty) {
+    const D = new Int16Array(this.w * this.h).fill(-1), q = [ty * this.w + tx];
+    D[q[0]] = 0;
+    for (let k = 0; k < q.length; k++) {
+      const i = q[k], x = i % this.w, y = (i / this.w) | 0;
+      for (const [dx, dy] of DIRS) {
+        const j = (y + dy) * this.w + x + dx;
+        if (this.open(x + dx, y + dy) && D[j] < 0) { D[j] = D[i] + 1; q.push(j); }
+      }
+    }
+    return D;
+  }
+  sees(c) {
+    const m = this.mouse;
+    if (c.x !== m.x && c.y !== m.y) return false;
+    const n = Math.abs(c.x - m.x) + Math.abs(c.y - m.y);
+    if (n > 7) return false;
+    const sx = Math.sign(m.x - c.x), sy = Math.sign(m.y - c.y);
+    for (let k = 1; k < n; k++) if (!this.open(c.x + sx * k, c.y + sy * k)) return false;
+    return true;
+  }
+  think(c) {
+    const m = this.mouse, opts = [0, 1, 2, 3].filter(d => this.can(c, d));
+    if (!opts.length) { c.dir = -1; return; }
+    if (this.sees(c)) { if (c.alert <= 0) this.events.push('alert'); c.alert = 2.5; }
+    // Macet gjuetare pushojnë herë pas here, që miu të marrë frymë
+    const hunting = c.alert > 0 || (c.type !== 'S' && c.t % 14 > 5);
+    if (hunting) {
+      let tx = m.x, ty = m.y;
+      if (c.type === 'A' && m.dir >= 0 && Math.abs(c.x - m.x) + Math.abs(c.y - m.y) > 4)
+        for (let k = 0; k < 4 && this.open(tx + DIRS[m.dir][0], ty + DIRS[m.dir][1]); k++) { tx += DIRS[m.dir][0]; ty += DIRS[m.dir][1]; }
+      const D = this.dist(tx, ty);
+      let best = -1, bd = 1e9;
+      for (const d of opts) {
+        const v = D[(c.y + DIRS[d][1]) * this.w + c.x + DIRS[d][0]];
+        if (v >= 0 && v < bd) { bd = v; best = d; }
+      }
+      if (best >= 0) { c.dir = best; return; }
+    }
+    const fwd = c.dir < 0 ? opts : opts.filter(d => d !== (c.dir + 2) % 4);
+    const pick = fwd.length ? fwd : opts;
+    c.dir = pick[(this.rand() * pick.length) | 0];
+  }
+  arrive() {
+    const m = this.mouse;
+    let i = m.y * this.w + m.x;
+    const it = this.items.get(i);
+    if (it) {
+      this.items.delete(i);
+      if (it === 'o') { this.got++; this.events.push('cheese'); if (this.exitOpen) this.events.push('open'); }
+      if (it === 'P') { this.boost = this.power || POWER_TIME; this.events.push('pepper'); }
+      if (it === 'L') { this.freeze = this.power || POWER_TIME; this.events.push('milk'); }
+    }
+    if (this.link[i] !== undefined) {
+      i = this.link[i]; m.x = i % this.w; m.y = (i / this.w) | 0; this.events.push('tunnel');
+    }
+    if (this.exitOpen && m.x === this.exit.x && m.y === this.exit.y) { this.state = 'won'; this.events.push('won'); }
+  }
+  moveMouse(dt) {
+    const m = this.mouse;
+    let left = MOUSE_SPEED * (this.boost > 0 ? BOOST : 1) * dt;
+    while (left > 0 && this.state === 'play') {
+      if (m.p > 0) {
+        if (m.want === (m.dir + 2) % 4) { // kthim mbrapsht në mes të hapit
+          m.x += DIRS[m.dir][0]; m.y += DIRS[m.dir][1]; m.dir = m.want; m.p = 1 - m.p;
+        }
+      } else {
+        this.onCell?.(); // përdoret nga testi automatik
+        if (this.can(m, m.want)) m.dir = m.want;
+        else if (!this.can(m, m.dir)) { m.dir = -1; return; }
+      }
+      m.face = m.dir;
+      const s = Math.min(left, 1 - m.p);
+      m.p += s; left -= s;
+      if (m.p >= 1 - 1e-9) { m.x += DIRS[m.dir][0]; m.y += DIRS[m.dir][1]; m.p = 0; this.arrive(); }
+    }
+  }
+  // Ndjekës i drejtuar nga një lojtar (loja online)
+  moveHuman(c, dt) {
+    let left = c.speed * dt;
+    while (left > 0) {
+      if (c.p > 0) { if (c.want === (c.dir + 2) % 4) { c.x += DIRS[c.dir][0]; c.y += DIRS[c.dir][1]; c.dir = c.want; c.p = 1 - c.p; } }
+      else if (this.can(c, c.want)) c.dir = c.want; else if (!this.can(c, c.dir)) { c.dir = -1; return; }
+      c.face = c.dir; const s = Math.min(left, 1 - c.p); c.p += s; left -= s;
+      if (c.p >= 1 - 1e-9) { c.x += DIRS[c.dir][0]; c.y += DIRS[c.dir][1]; c.p = 0; }
+    }
+  }
+  moveCat(c, dt) {
+    let left = this.level.catSpeed * (c.alert > 0 ? 1.08 : 1) * dt;
+    c.alert -= dt; c.t += dt;
+    if (c.human) { this.moveHuman(c, dt); return; }
+    while (left > 0) {
+      if (c.p === 0) { this.think(c); if (c.dir < 0) return; c.face = c.dir; }
+      const s = Math.min(left, 1 - c.p);
+      c.p += s; left -= s;
+      if (c.p >= 1 - 1e-9) { c.x += DIRS[c.dir][0]; c.y += DIRS[c.dir][1]; c.p = 0; }
+    }
+  }
+  update(dt) {
+    if (this.state === 'ready') { this.ready -= dt; if (this.ready <= 0) this.state = 'play'; return; }
+    if (this.state !== 'play') return;
+    this.time += dt; this.clock += dt;
+    this.boost = Math.max(0, this.boost - dt);
+    this.freeze = Math.max(0, this.freeze - dt);
+    this.moveMouse(dt);
+    if (this.state !== 'play') return;
+    if (this.freeze > 0) return; // macet po pinë qumësht dhe janë të padëmshme
+    const a = this.pos(this.mouse);
+    for (const c of this.cats) {
+      this.moveCat(c, dt);
+      const b = this.pos(c);
+      if (Math.hypot(a.x - b.x, a.y - b.y) < HIT) {
+        this.lives--; this.caughtBy = this.cats.indexOf(c); this.events.push('caught');
+        if (this.lives <= 0) { this.state = 'lost'; this.events.push('lost'); } else this.reset();
+        return;
+      }
+    }
+  }
+  stars() { return this.state !== 'won' ? 0 : 1 + (this.lives >= 3 ? 1 : 0) + (this.time <= this.level.par ? 1 : 0); }
+}

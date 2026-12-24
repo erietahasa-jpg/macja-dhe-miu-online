@@ -1,0 +1,17 @@
+# Vendosja në render.com: New → Blueprint → zgjidh depon
+services:
+  - type: web
+    name: macja-dhe-miu
+    runtime: node
+    plan: free
+    buildCommand: npm ci --prefix server
+    startCommand: node server/index.js
+    healthCheckPath: /health
+    region: frankfurt
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Renditja botërore ruhet në skedar: pa disk të përhershëm zbrazet kur serveri riniset.
+      # Me plan që ka disk: shto "disk: {name: te-dhenat, mountPath: /data, sizeGB: 1}" dhe DATA_DIR=/data
+      - key: TRUST_PROXY
+        value: "1"
