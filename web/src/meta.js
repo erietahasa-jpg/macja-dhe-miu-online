@@ -4,9 +4,9 @@ import { dayKey } from './generator.js';
 export const NICKS = ['Zuzu', 'Kiko', 'Lulu', 'Momo', 'Nino', 'Tiko', 'Riko', 'Luma', 'Nova', 'Zeno', 'Milo', 'Kiwi', 'Mango', 'Rumi', 'Tango', 'Bingo', 'Rocky', 'Sunny', 'Pixel', 'Turbo', 'Comet', 'Ninja', 'Yoyo', 'Leo', 'Neo', 'Zoe', 'Mia', 'Kai', 'Bibo', 'Dodo', 'Vivi', 'Tofu', 'Zigzag', 'Banjo', 'Robo', 'Pepper'];
 export const newNick = () => [(Math.random() * NICKS.length) | 0, 10 + ((Math.random() * 990) | 0)];
 export const nickText = n => NICKS[n[0]] + n[1];
-export const TIERS = { stars: [15, 60, 120], levels: [8, 24, 40], items: [100, 1000, 5000], clean: [5, 25, 75], cups: [2, 3, 5], wins: [3, 10, 50], streak: [3, 7, 30], endless: [20, 60, 150] };
+export const TIERS = { stars: [15, 120, 300], levels: [8, 40, 100], items: [100, 1000, 5000], clean: [5, 25, 75], cups: [2, 3, 5], wins: [3, 10, 50], streak: [3, 7, 30], endless: [20, 60, 150] };
 const POOL = [['items', [30, 50, 80]], ['clean', [2, 3, 4]], ['levels', [2, 3, 4]], ['combo', [3, 4, 5]], ['milk', [2, 3, 4]], ['match', [2, 2, 3]]];
-export const freshP = () => ({ xp: 0, items: 0, clean: 0, wins: 0, games: 0, cups: [0, 0, 0, 0, 0], cup: null, day: '', streak: 0, top: 0, daily: { d: '', best: 0 }, mis: { d: '', v: {}, paid: [] }, badges: {}, nick: newNick(), world: false, key: '' });
+export const freshP = () => ({ xp: 0, items: 0, clean: 0, wins: 0, games: 0, cups: [0, 0, 0, 0, 0], cup: null, day: '', streak: 0, top: 0, daily: { d: '', best: 0 }, days: {}, mis: { d: '', v: {}, paid: [] }, badges: {}, nick: newNick(), name: '', world: false, key: '' });
 export const rankOf = xp => Math.floor((Math.max(0, xp) / 100) ** (2 / 3)) + 1;
 export const xpFor = r => Math.ceil(100 * (r - 1) ** 1.5);
 export function missions(d = dayKey()) { // tri misione në ditë, të njëjta për të gjithë

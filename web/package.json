@@ -1,5 +1,5 @@
 {
-  "name": "macja-dhe-miu",
+  "name": "almost-caught",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
     "build": "node scripts/build.js",
     "test": "node scripts/test.js",
     "levels": "node scripts/make-levels.js",
-    "sync": "node scripts/build.js && cap sync",
+    "sync": "node scripts/native-names.js && node scripts/build.js && cap sync",
     "sync:android": "node scripts/build.js && cap sync android",
     "sync:ios": "node scripts/build.js && cap sync ios",
     "android": "npm run sync:android && cap open android",

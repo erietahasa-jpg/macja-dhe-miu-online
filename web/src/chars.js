@@ -146,9 +146,13 @@ function wear(c, L, s, big, up) {
 }
 
 const PLAIN = freshLook();
+// Fotoja e lojtarit në vend të kokës. Mbetet drejt edhe kur personazhi kthehet anash.
+function head(c, img, y, r, ring) {
+  c.save(); c.translate(0, y); const m = c.getTransform(); c.rotate(-Math.atan2(m.b, m.a)); ell(c, 0, 0, r + 0.045, r + 0.045, INK); ell(c, 0, 0, r + 0.025, r + 0.025, ring); c.beginPath(); c.arc(0, 0, r, 0, T); c.clip(); c.drawImage(img, -r, -r, r * 2, r * 2); c.restore();
+}
 export function mouse(c, t = 0, run = false, L = PLAIN.r) {
   const s = Math.sin(t * (run ? 22 : 4)), d = RC[L.sp], b = COLORS[L.col], P = b ? [mix(b, '#14101f', 0.45), b, mix(b, '#ffffff', 0.5), d[3]] : d;
-  RD[L.sp](c, P, t, run, s); wear(c, L, s, false, [1, 4, 5, 6].includes(L.sp));
+  RD[L.sp](c, P, t, run, s); if (L.pic) head(c, L.pic, -0.2, 0.25, P[1]); wear(c, L, s, false, [1, 4, 5, 6].includes(L.sp));
 }
 export function cat(c, type, t = 0, mood = 'walk', L = PLAIN.c) {
   const o = COLORS[L.col]; let [a, b] = CC[L.sp][type];
@@ -162,6 +166,7 @@ export function cat(c, type, t = 0, mood = 'walk', L = PLAIN.c) {
     if (mood === 'hunt' || type === 'C') line(c, [[x * 0.45, -0.275], [x * 1.65, -0.345]], 0.035, INK);
     else if (type === 'S') { c.fillStyle = a; c.beginPath(); c.ellipse(x, -0.255, 0.084, 0.078, 0, Math.PI, T); c.fill(); line(c, [[x - 0.075, -0.255], [x + 0.075, -0.255]], 0.018, b); }
   }
+  if (L.pic) head(c, L.pic, -0.2, 0.28, a);
   wear(c, L, s, true, [1, 4, 6].includes(L.sp));
 }
 

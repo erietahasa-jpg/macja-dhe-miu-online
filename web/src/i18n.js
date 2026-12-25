@@ -1,10 +1,13 @@
 import { MORE } from './i18n-more.js';
 import { META } from './i18n-meta.js';
 import { addShop } from './i18n-shop.js';
+import { nameOf } from './title.js';
+import { addWorld } from './i18n-world.js';
+import { addPhoto } from './i18n-photo.js';
 export const TEXT = {
   ...MORE,
   sq: {
-    title: 'Macja dhe Miu', play: 'Luaj', cont: 'Vazhdo: niveli {n}', levels: 'Nivelet', endless: 'Pa fund', settings: 'Cilësimet', back: 'Kthehu',
+    play: 'Luaj', cont: 'Vazhdo: niveli {n}', levels: 'Nivelet', endless: 'Pa fund', settings: 'Cilësimet', back: 'Kthehu',
     worlds: ['Kuzhina', 'Kopshti', 'Bodrumi', 'Çatia', 'Kalaja'], level: 'Niveli {n}', round: 'Raundi {n}', best: 'Rekordi: {n} pikë',
     sound: 'Tingujt', music: 'Muzika', vib: 'Dridhja', pad: 'Butonat e lëvizjes', lang: 'Gjuha', reset: 'Fshi përparimin', sure: 'Prek sërish për ta fshirë', done: 'Përparimi u fshi',
     privacy: 'Përparimi ruhet në këtë pajisje. Vetëm nëse hyn në renditjen botërore, dërgohen edhe nofka, personazhi dhe pikët. Kur luan online, loja dërgon vetëm personazhin dhe lëvizjet e tua: pa emra dhe pa bisedë.', langName: 'Shqip',
@@ -34,7 +37,7 @@ export const TEXT = {
     },
   },
   en: {
-    title: 'Macja dhe Miu', play: 'Play', cont: 'Continue: level {n}', levels: 'Levels', endless: 'Endless', settings: 'Settings', back: 'Back',
+    play: 'Play', cont: 'Continue: level {n}', levels: 'Levels', endless: 'Endless', settings: 'Settings', back: 'Back',
     worlds: ['Kitchen', 'Garden', 'Cellar', 'Rooftop', 'Castle'], level: 'Level {n}', round: 'Round {n}', best: 'Best: {n} points',
     sound: 'Sounds', music: 'Music', vib: 'Vibration', pad: 'Direction buttons', lang: 'Language', reset: 'Erase progress', sure: 'Tap again to erase it', done: 'Progress erased',
     privacy: 'Your progress is stored on this device. Only if you join the world ranking are your nickname, character and points sent too. When you play online, the game sends only your character and your moves: no names and no chat.', langName: 'English',
@@ -65,5 +68,5 @@ export const TEXT = {
   },
 };
 for (const l of Object.keys(TEXT)) Object.assign(TEXT[l], META[l]);
-addShop(TEXT);
+addShop(TEXT); addPhoto(TEXT); addWorld(TEXT); for (const l of Object.keys(TEXT)) TEXT[l].title = nameOf(l);
 export const LANGS = ['sq', 'en', 'it', 'de', 'fr', 'es', 'tr', 'el'];

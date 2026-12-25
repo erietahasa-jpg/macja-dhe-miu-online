@@ -1,4 +1,4 @@
-import { rng, DIRS } from './engine.js';
+import { rng, DIRS, POWERS } from './engine.js';
 // Krijon një labirint pa rrugë qorre, me gjithë elementet e nivelit.
 export function makeLevel(o) {
   const { w, h, seed } = o, R = rng(seed), pick = a => a[(R() * a.length) | 0];
@@ -54,6 +54,10 @@ export function makeLevel(o) {
   const halls = [];
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) if ((x + y) % 2 && g[y][x] === '.' && D0[x + ',' + y] > 2) halls.push([x, y]);
   for (let k = 0; k < (o.gates || 0); k++) put('G', halls);
+  // Ujë dhe akull: njolla prej disa qelizash ngjitur
+  for (const [ch, n] of [['w', o.water], ['i', o.ice]]) for (let k = 0; k < (n || 0); k++) {
+    let [x, y] = pick(rooms); for (let q = 0; q < 4; q++) { if (g[y][x] === '.' && D0[x + ',' + y] > 1) g[y][x] = ch; const d = DIRS.filter(([a, b]) => inside(x + a, y + b) && g[y + b][x + a] !== '#'); const [a, b] = pick(d); x += a; y += b; }
+  }
 
   let cur = start, len = 0; const left = [...cheeses];
   while (left.length) {
@@ -61,7 +65,7 @@ export function makeLevel(o) {
     len += D[left[0] + '']; cur = left.shift();
   }
   len += bfs(...cur)[exit + ''];
-  return { rows: g.map(r => r.join('')), catSpeed: o.catSpeed, dark: !!o.dark, par: Math.round(len / 4.4 * 1.7 + 8) };
+  return { rows: g.map(r => r.join('')), catSpeed: o.catSpeed, dark: !!o.dark, ...(o.storm ? { storm: true } : {}), par: Math.round(len / 4.4 * 1.7 + 8) };
 }
 // Në ekran të gjerë labirinti kthehet anash: e njëjta lojë, qeliza më të mëdha
 export const sideways = l => ({ ...l, rows: [...l.rows[0]].map((_, x) => l.rows.map(r => r[x]).join('')) });
@@ -83,4 +87,13 @@ export function cupSpec(d, seed) {
 }
 // Sfida e ditës: i njëjti labirint për të gjithë botën
 export const dayKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
-export function dailyLevel(key) { const n = Math.floor(Date.parse(key + 'T00:00:00Z') / 864e5); return makeLevel({ ...cupSpec(4 + n % 4, n * 7331 + 11), dark: false }); }
+export const dayNo = key => Math.floor(Date.parse(key + 'T00:00:00Z') / 864e5);
+// Çdo ditë një rregull ndryshe, bashkë me fuqinë që i shkon (POWERS në të njëjtin rend)
+const TWIST = [
+  { cats: 'SCA', dark: true, cheese: 9 }, { cats: 'SC', ice: 5, cheese: 10 }, { cats: 'SCA', storm: true, cheese: 10 }, { cats: 'SSSSS', catSpeed: 2.2, cheese: 10 },
+  { cats: 'SC', cheese: 22, loops: 0.5 }, { cats: 'SCA', water: 6, cheese: 9 }, { cats: 'C', catSpeed: 3.7, cheese: 8, loops: 0.55 },
+];
+export const twistOf = key => dayNo(key) % 7, powerOf = key => POWERS[twistOf(key)];
+export function dailyLevel(key) { const n = dayNo(key), t = TWIST[n % 7]; return makeLevel({ w: 11, h: 17, seed: n * 7331 + 11, loops: 0.42, catSpeed: 2.7, tunnels: 1, milk: 1, pepper: 1, ...t, cats: [...t.cats] }); }
+// Dita e javës (0 = e hënë) dhe java, sipas së njëjtës orë botërore
+export const weekOf = key => { const n = dayNo(key), d = (n + 3) % 7; return Array.from({ length: 7 }, (_, i) => new Date((n - d + i) * 864e5).toISOString().slice(0, 10)); };

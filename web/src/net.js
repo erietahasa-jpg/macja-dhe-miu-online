@@ -12,7 +12,7 @@ class WsNet {
     let ws; try { ws = this.ws = new WebSocket(this.url); } catch { this.on.error('net'); return; }
     const slow = setTimeout(() => { if (ws.readyState !== 1) { this.leave(); this.on.error('net'); } }, 60000); // serverat falas zgjohen ngadalë
     ws.onopen = () => { clearTimeout(slow); this.send(first); };
-    ws.onmessage = e => { if (this.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'you') { this.me = m.id; this.code = m.code; this.on.joined(m.code); } else if (m.t === 's') this.on.state(m.s); else if (m.t === 'err') { this.leave(); this.on.error(m.e); } };
+    ws.onmessage = e => { if (this.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'you') { this.me = m.id; this.code = m.code; this.on.joined(m.code); } else if (m.t === 's') this.on.state(m.s); else if (m.t === 'pic') this.on.pic(m); else if (m.t === 'name') this.on.name(m); else if (m.t === 'err') { this.leave(); this.on.error(m.e); } };
     ws.onclose = () => { clearTimeout(slow); if (this.ws === ws) { this.ws = null; this.on.error('net'); } };
   }
   send(m) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
@@ -22,6 +22,9 @@ class WsNet {
   start() { this.send({ t: 'start' }); }
   dir(d) { this.send({ t: 'dir', d }); }
   emote(k) { this.send({ t: 'emo', k }); }
+  pic(o) { this.send(o); }
+  name(n) { this.send({ t: 'name', n }); }
+  report(id) { this.send({ t: 'rep', id }); }
   leave() { const w = this.ws; this.ws = null; if (w) { w.onclose = null; w.close(); } }
 }
 
@@ -76,6 +79,7 @@ class RoomNet {
     };
     this.off.push(R.onPeers(look1, () => this.on.error('net')), stop); const tm = setInterval(look1, 700); this.off.push(() => clearInterval(tm));
   }
+  report() {} // në faqen e Claude fotot nuk dërgohen
   start() { this.m?.start(this.me); }
   dir(d) { if (this.m) this.m.input(this.me, d); else this.r?.presence({ i: [++this.n, d] }).catch(() => {}); }
   emote(k) { if (this.m) this.m.emote(this.me, k); else this.r?.presence({ e: [++this.n, k] }).catch(() => {}); }

@@ -31,6 +31,8 @@ const FX = {
   caught: t => { tone(700, t, 0.16, 0.16, 'sawtooth', 950); tone(950, t + 0.15, 0.4, 0.16, 'sawtooth', 260); },
   won: t => [659, 784, 988, 1318, 1568].forEach((f, i) => tone(f, t + i * 0.1, 0.35, 0.17)),
   lost: t => [440, 392, 330, 247].forEach((f, i) => tone(f, t + i * 0.18, 0.4, 0.16)),
+  power: t => [523, 784, 1175].forEach((f, i) => tone(f, t + i * 0.06, 0.25, 0.17, 'triangle', f * 1.3)),
+  saved: t => { tone(1200, t, 0.3, 0.17, 'sine', 600); tone(900, t + 0.12, 0.4, 0.15, 'sine', 1500); },
   tap: t => tone(520, t, 0.06, 0.1),
 };
 export function sfx(n, v) { if (ac && opts.sound && FX[n] && ac.state === 'running') FX[n](ac.currentTime + 0.005, v); }

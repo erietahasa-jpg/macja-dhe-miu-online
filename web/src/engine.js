@@ -4,6 +4,10 @@ export const MOUSE_SPEED = 4.4;
 export const GATE_OPEN = 3.2, GATE_CLOSED = 2.2;
 const BOOST = 1.45, POWER_TIME = 5, READY_TIME = 1.4, HIT = 0.62;
 
+// Fuqitë: një për çdo ditë të javës. Rendi përdoret edhe nga Sfida e ditës.
+export const POWERS = ['hide', 'speed', 'slow', 'freeze', 'magnet', 'jump', 'shield'];
+const LAST = { hide: 6, speed: 6, slow: 8, freeze: 4, magnet: 8 };
+
 export function rng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -21,7 +25,7 @@ export class Game {
     this.w = level.rows[0].length;
     this.h = level.rows.length;
     this.rand = rng(seed);
-    this.wall = []; this.gates = []; this.items = new Map(); this.tunnels = {}; this.catStarts = [];
+    this.wall = []; this.gates = []; this.items = new Map(); this.tunnels = {}; this.catStarts = []; this.water = new Set(); this.ice = new Set();
     level.rows.forEach((row, y) => [...row].forEach((c, x) => {
       const i = y * this.w + x;
       this.wall[i] = c === '#';
@@ -30,6 +34,8 @@ export class Game {
       else if (c === 'G') this.gates.push(i);
       else if ('oPL'.includes(c)) this.items.set(i, c);
       else if (c === 'a' || c === 'b') (this.tunnels[c] ||= []).push(i);
+      else if (c === 'w') this.water.add(i);
+      else if (c === 'i') this.ice.add(i);
       else if ('SCA'.includes(c)) this.catStarts.push({ type: c, x, y });
     }));
     this.gateSet = new Set(this.gates);
@@ -42,7 +48,7 @@ export class Game {
     this.reset();
   }
   reset() {
-    this.ready = READY_TIME; this.state = 'ready'; this.boost = 0; this.freeze = 0;
+    this.ready = READY_TIME; this.state = 'ready'; this.boost = 0; this.freeze = 0; this.hidden = 0; this.magnet = 0; this.slow = 0; this.shield = false;
     this.mouse = { ...this.start, dir: -1, want: -1, p: 0, face: 0 };
     this.cats = this.catStarts.map((c, i) => ({ ...c, dir: -1, p: 0, face: 2, alert: 0, t: i * 1.5 }));
   }
@@ -56,6 +62,18 @@ export class Game {
   }
   can(e, d) { return d >= 0 && this.open(e.x + DIRS[d][0], e.y + DIRS[d][1]); }
   pos(e) { const d = e.dir < 0 ? [0, 0] : DIRS[e.dir]; return { x: e.x + d[0] * e.p, y: e.y + d[1] * e.p }; }
+  // Përdor një fuqi. Kthen false kur nuk ka kuptim tani, që të mos harxhohet kot.
+  use(k) {
+    if (this.state !== 'play') return false;
+    if (k === 'shield') { if (this.shield) return false; this.shield = true; }
+    else if (k === 'jump') { // te vendi më i largët nga macet
+      const D = this.cats.map(c => this.dist(c.x, c.y)); let b = -1, v = 0;
+      for (let i = 0; i < this.wall.length; i++) if (!this.wall[i] && !this.gateSet.has(i) && !this.ice.has(i) && this.link[i] === undefined && i !== this.exit.y * this.w + this.exit.x) { const n = Math.min(...D.map(d => (d[i] < 0 ? 0 : d[i]))) + (this.items.has(i) ? 0.5 : 0); if (n > v) { v = n; b = i; } }
+      if (b < 0) return false; Object.assign(this.mouse, { x: b % this.w, y: (b / this.w) | 0, dir: -1, want: -1, p: 0 }); this.arrive();
+    } else { const f = { hide: 'hidden', speed: 'boost', slow: 'slow', freeze: 'freeze', magnet: 'magnet' }[k]; if (!f || this[f] > 1) return false; this[f] = LAST[k]; }
+    this.events.push('power'); return true;
+  }
+  wet(e) { const p = this.pos(e); return this.water.size && this.water.has(Math.round(p.y) * this.w + Math.round(p.x)) ? 0.6 : 1; }
   steer(d) { this.mouse.want = d; }
   revive() { this.lives = 1; this.reset(); }
 
@@ -73,7 +91,7 @@ export class Game {
     return D;
   }
   sees(c) {
-    const m = this.mouse;
+    const m = this.mouse; if (this.hidden > 0) return false;
     if (c.x !== m.x && c.y !== m.y) return false;
     const n = Math.abs(c.x - m.x) + Math.abs(c.y - m.y);
     if (n > 7) return false;
@@ -86,7 +104,7 @@ export class Game {
     if (!opts.length) { c.dir = -1; return; }
     if (this.sees(c)) { if (c.alert <= 0) this.events.push('alert'); c.alert = 2.5; }
     // Macet gjuetare pushojnë herë pas here, që miu të marrë frymë
-    const hunting = c.alert > 0 || (c.type !== 'S' && c.t % 14 > 5);
+    const hunting = this.hidden <= 0 && (c.alert > 0 || (c.type !== 'S' && c.t % 14 > 5));
     if (hunting) {
       let tx = m.x, ty = m.y;
       if (c.type === 'A' && m.dir >= 0 && Math.abs(c.x - m.x) + Math.abs(c.y - m.y) > 4)
@@ -105,7 +123,13 @@ export class Game {
   }
   arrive() {
     const m = this.mouse;
-    let i = m.y * this.w + m.x;
+    let i = m.y * this.w + m.x; this.take(i);
+    if (this.link[i] !== undefined) {
+      i = this.link[i]; m.x = i % this.w; m.y = (i / this.w) | 0; this.events.push('tunnel');
+    }
+    if (this.exitOpen && m.x === this.exit.x && m.y === this.exit.y) { this.state = 'won'; this.events.push('won'); }
+  }
+  take(i) {
     const it = this.items.get(i);
     if (it) {
       this.items.delete(i);
@@ -113,22 +137,19 @@ export class Game {
       if (it === 'P') { this.boost = this.power || POWER_TIME; this.events.push('pepper'); }
       if (it === 'L') { this.freeze = this.power || POWER_TIME; this.events.push('milk'); }
     }
-    if (this.link[i] !== undefined) {
-      i = this.link[i]; m.x = i % this.w; m.y = (i / this.w) | 0; this.events.push('tunnel');
-    }
-    if (this.exitOpen && m.x === this.exit.x && m.y === this.exit.y) { this.state = 'won'; this.events.push('won'); }
   }
   moveMouse(dt) {
     const m = this.mouse;
-    let left = MOUSE_SPEED * (this.boost > 0 ? BOOST : 1) * dt;
+    let left = MOUSE_SPEED * (this.boost > 0 ? BOOST : 1) * this.wet(m) * dt;
     while (left > 0 && this.state === 'play') {
+      const slide = this.ice.has(m.y * this.w + m.x); // mbi akull nuk kthehesh dot
       if (m.p > 0) {
-        if (m.want === (m.dir + 2) % 4) { // kthim mbrapsht në mes të hapit
+        if (!slide && m.want === (m.dir + 2) % 4) { // kthim mbrapsht në mes të hapit
           m.x += DIRS[m.dir][0]; m.y += DIRS[m.dir][1]; m.dir = m.want; m.p = 1 - m.p;
         }
       } else {
         this.onCell?.(); // përdoret nga testi automatik
-        if (this.can(m, m.want)) m.dir = m.want;
+        if (slide && this.can(m, m.dir)) { /* rrëshqet drejt */ } else if (this.can(m, m.want)) m.dir = m.want;
         else if (!this.can(m, m.dir)) { m.dir = -1; return; }
       }
       m.face = m.dir;
@@ -148,7 +169,7 @@ export class Game {
     }
   }
   moveCat(c, dt) {
-    let left = this.level.catSpeed * (c.alert > 0 ? 1.08 : 1) * dt;
+    let left = this.level.catSpeed * (c.alert > 0 ? 1.08 : 1) * (this.slow > 0 ? 0.45 : 1) * this.wet(c) * dt;
     c.alert -= dt; c.t += dt;
     if (c.human) { this.moveHuman(c, dt); return; }
     while (left > 0) {
@@ -164,14 +185,17 @@ export class Game {
     this.time += dt; this.clock += dt;
     this.boost = Math.max(0, this.boost - dt);
     this.freeze = Math.max(0, this.freeze - dt);
+    this.hidden = Math.max(0, this.hidden - dt); this.magnet = Math.max(0, this.magnet - dt); this.slow = Math.max(0, this.slow - dt);
     this.moveMouse(dt);
+    if (this.magnet > 0 && this.state === 'play') { const p = this.pos(this.mouse); for (const [i, k] of [...this.items]) if (k === 'o' && Math.hypot(i % this.w - p.x, ((i / this.w) | 0) - p.y) < 2.6) this.take(i); }
     if (this.state !== 'play') return;
     if (this.freeze > 0) return; // macet po pinë qumësht dhe janë të padëmshme
     const a = this.pos(this.mouse);
     for (const c of this.cats) {
       this.moveCat(c, dt);
       const b = this.pos(c);
-      if (Math.hypot(a.x - b.x, a.y - b.y) < HIT) {
+      if (Math.hypot(a.x - b.x, a.y - b.y) < HIT && this.hidden <= 0) {
+        if (this.shield) { this.shield = false; this.hidden = 2; this.events.push('saved'); return; }
         this.lives--; this.caughtBy = this.cats.indexOf(c); this.events.push('caught');
         if (this.lives <= 0) { this.state = 'lost'; this.events.push('lost'); } else this.reset();
         return;

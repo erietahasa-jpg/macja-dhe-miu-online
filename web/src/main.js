@@ -5,7 +5,8 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Preferences } from '@capacitor/preferences';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Game } from './engine.js';
-import { endlessLevel, sideways } from './generator.js';
+import { endlessLevel, sideways, powerOf } from './generator.js';
+import { POWERS, power, powCol, freshPow } from './powers.js';
 import * as ads from './ads.js';
 import * as shop from './shop.js';
 import { ONLINE } from './config.js';
@@ -13,25 +14,27 @@ import * as art from './art.js';
 import * as snd from './audio.js';
 import { TEXT, LANGS } from './i18n.js';
 import { setup, PCOL } from './online.js';
+import { TITLE } from './title.js';
+import { setup as setupPhoto, PHOTO, round, freshPhoto } from './photo.js';
 import { setup as setupCareer } from './career.js';
 import { freshP, tracker, rankOf, medal, TIERS } from './meta.js';
 import { dayKey } from './generator.js';
 import data from './levels.json';
 
-const $ = s => document.querySelector(s), LV = data.levels, KEY = 'macja-dhe-miu', native = Capacitor.isNativePlatform();
+const $ = s => document.querySelector(s), LV = data.levels, KEY = 'macja-dhe-miu' /* emri i parë: mos e ndrysho, aty ruhet përparimi */, native = Capacitor.isNativePlatform();
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICON = { back: 'M15 5l-7 7 7 7', pause: 'M8 5v14M16 5v14' }, ARROW = ['M12 19V5M5 12l7-7 7 7', 'M5 12h14M12 5l7 7-7 7', 'M12 5v14M5 12l7 7 7-7', 'M19 12H5M12 5l-7 7 7 7'];
 const icon = (px, fn) => { const c = art.paint(document.createElement('canvas'), px, fn); c.setAttribute('aria-hidden', 'true'); return c; };
 
-const save = { stars: [], endless: 0, tips: [], look: art.freshLook(), p: freshP(), own: [], spare: 0, starter: false, gift: '', set: { sound: true, music: true, vib: true, pad: false, lang: 'sq', mute: false, vm: 0.7, vs: 0.8, song: 0, fx: 0 } };
+const save = { stars: [], endless: 0, tips: [], look: art.freshLook(), p: freshP(), own: [], spare: 0, starter: false, gift: '', pow: freshPow(), photo: freshPhoto(), set: { sound: true, music: true, vib: true, pad: false, lang: 'sq', mute: false, vm: 0.7, vs: 0.8, song: 0, fx: 0 } };
 async function load() {
   try {
     const v = JSON.parse((await Preferences.get({ key: KEY })).value || 'null');
     if (v) { const q = v.p; v.p = { ...freshP(), ...q }; if (!q) v.p.xp = (v.stars || []).reduce((a, b) => a + (b ? 50 + b * 25 : 0), 0); // përparimi i mëparshëm vlen
       const f = art.freshLook(), k = v.look || {}; Object.assign(save, v, { set: { ...save.set, ...v.set, lang: LANGS.includes(v.set?.lang) ? v.set.lang : 'en' }, look: { r: { ...f.r, ...k.r }, c: { ...f.c, ...k.c } } });
       if (!v.look && v.fit) Object.assign(save.look.r, [, { neck: 'scarf' }, { hat: 'straw' }, { hat: 'plis' }, { hat: 'bandana' }, { hat: 'crown' }, { col: 10 }][v.fit]); // veshjet e versionit të parë
-      delete save.fit; return;
+      save.pow = { ...freshPow(), ...v.pow, n: { ...freshPow().n, ...v.pow?.n } }; delete save.fit; return;
     }
   } catch { /* fillim i ri */ }
   const pref = (navigator.languages || [navigator.language || 'en']).map(l => l.slice(0, 2)); save.set.lang = pref.find(l => LANGS.includes(l)) || 'en';
@@ -48,7 +51,7 @@ function show(id) {
   ({ home: drawHome, levels: drawLevels, fits: drawFits, settings: drawSettings, online: () => online.menu(), cups: () => career.cups(), prof: () => career.profile(), shop: () => { drawShop(); shop.sync().then(() => { if (screen === 'shop') drawShop(); }); } }[id])?.();
 }
 const nextLevel = () => { const i = LV.findIndex((_, k) => !save.stars[k]); return i < 0 ? LV.length - 1 : i; };
-const total = () => save.stars.reduce((a, b) => a + (b || 0), 0), me = (c, t, run) => art.mouse(c, t, run, save.look.r), foe = (c, k, t, mood) => art.cat(c, k, t, mood, save.look.c), food = c => art.item(c, save.look.r.sp);
+const MAXSTARS = LV.length * 3, total = () => save.stars.reduce((a, b) => a + (b || 0), 0), mine = w => ({ ...save.look[w], pic: photo.face(w) }), me = (c, t, run) => art.mouse(c, t, run, mine('r')), foe = (c, k, t, mood) => art.cat(c, k, t, mood, mine('c')), food = c => art.item(c, save.look.r.sp);
 const starTag = (e, txt) => { e.replaceChildren(icon(24, c => art.star(c, true)), txt); };
 let tab = 0;
 const needOf = (part, key) => { const n = part === 'sp' ? art.PAIR_NEED[key] : art.OPTIONS[part].find(o => o[0] === key)[1]; return n === Infinity && shop.owns(shop.STARTER) ? 0 : n; };
@@ -56,6 +59,7 @@ const inShop = (part, key) => shop.SHOP || needOf(part, key) !== Infinity; // ja
 const nameOf = (who, part, key) => { const T = TEXT[save.set.lang]; return part === 'sp' ? T[who === 'r' ? 'runners' : 'chasers'][key] : part === 'col' ? (key ? '' : T.natural) : T.opt[key]; };
 function drawFits() {
   const T = TEXT[save.set.lang], n = total(), box = $('#fits .wear'), keep = $('#fits .list').scrollTop, K = save.look;
+  const cam = $('#cam'); cam.hidden = !PHOTO; cam.innerHTML = svg(CAM); cam.setAttribute('aria-label', L('photo')); cam.onclick = () => { snd.sfx('tap'); photo.start(() => show('fits')); };
   $('#fits h2').textContent = L('fits'); starTag($('#fits .tot'), `${n}`); $('#dice').textContent = L('dice'); $('#stage p').textContent = `${T.runners[K.r.sp]} & ${T.chasers[K.c.sp]}`;
   $('#tabs').replaceChildren(...T.tabs.map((x, i) => { const b = el('button', i === tab ? 'on' : '', x); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === tab); b.onclick = () => { tab = i; snd.sfx('tap'); $('#fits .list').scrollTop = 0; drawFits(); }; return b; }));
   box.replaceChildren();
@@ -73,7 +77,8 @@ function drawFits() {
       g.append(chip('pair p' + i, K.r.sp === i && K.c.sp === i, needOf('sp', i), `${T.runners[i]} & ${T.chasers[i]}`, [icon(74, c => { c.scale(0.95, 0.95); art.mouse(c, 0, false, a); }), icon(82, c => { c.scale(0.8, 0.8); art.cat(c, 'S', 0, 'hunt', z); })], () => { K.r.sp = K.c.sp = i; K.r.col = K.c.col = 0; }));
     }); box.append(g); $('#fits .list').scrollTop = keep; return;
   }
-  const who = tab === 1 ? 'r' : 'c', me1 = K[who], pic = (o, px) => icon(px, c => { c.translate(0, 0.02); if (who === 'r') { c.scale(1.02, 1.02); art.mouse(c, 0, false, o); } else { c.scale(0.76, 0.76); art.cat(c, 'S', 0, 'walk', o); } });
+  if (tab === 3) { drawPowers(box); $('#fits .list').scrollTop = keep; return; }
+  const who = tab === 1 ? 'r' : 'c', me1 = mine(who), pic = (o, px) => icon(px, c => { c.translate(0, 0.02); if (who === 'r') { c.scale(1.02, 1.02); art.mouse(c, 0, false, o); } else { c.scale(0.76, 0.76); art.cat(c, 'S', 0, 'walk', o); } });
   for (const part of ['sp', 'col', 'hat', 'face', 'neck', 'trail']) {
     if (!(part in me1)) continue; const row = el('div', 'opts'), keys = part === 'sp' ? art.RUNNERS.map((_, i) => i) : art.OPTIONS[part].map(o => o[0]);
     for (const k of keys) {
@@ -81,12 +86,29 @@ function drawFits() {
       let p = []; if (part === 'col') { const d = el('i'); d.style.background = k ? art.COLORS[k] : 'conic-gradient(#ff5a6e,#ffc93c,#58b84c,#3f7be0,#8a55d9,#ff5a6e)'; if (k === 10) d.className = 'gold'; p = [d]; }
       else if (part === 'trail') p = [icon(56, c => { if (k === 'none') { c.strokeStyle = '#a79f94'; c.lineWidth = 0.08; c.beginPath(); c.arc(0, 0, 0.25, 0, 7); c.moveTo(-0.17, 0.17); c.lineTo(0.17, -0.17); c.stroke(); } else for (let i = 0; i < 6; i++) puff(c, k, -0.36 + i * 0.14, Math.sin(i * 1.3) * 0.13, 0.05 + i * 0.016, i); })];
       else p = [pic({ ...me1, [part]: k, ...(part === 'sp' ? { col: 0 } : {}) }, 62)];
-      row.append(chip(part === 'col' ? 'dot' : 'opt', me1[part] === k, needOf(part, k), nameOf(who, part, k), p, () => { me1[part] = k; if (part === 'sp') me1.col = 0; }));
+      row.append(chip(part === 'col' ? 'dot' : 'opt', me1[part] === k, needOf(part, k), nameOf(who, part, k), p, () => { K[who][part] = k; if (part === 'sp') K[who].col = 0; }));
     }
     box.append(el('h3', '', T.parts[part]), row);
   }
   $('#fits .list').scrollTop = keep;
 }
+// ---- Fuqitë
+const pname = k => TEXT[save.set.lang].powNames[POWERS.indexOf(k)], pic = (k, px) => icon(px, c => power(c, k));
+const give = (k, n) => { save.pow.n[k] = (save.pow.n[k] || 0) + n; };
+function drawPowers(box) {
+  const T = TEXT[save.set.lang], P = save.pow; box.append(el('p', 'hint', L('powTip')), giftCard(drawFits)); const g = el('div', 'pows');
+  POWERS.forEach((k, i) => { const on = P.eq.includes(k), b = el('button', 'pw1' + (on ? ' on' : '')), t = el('div'); t.append(el('strong', '', T.powNames[i]), el('small', '', T.powTips[i])); b.append(pic(k, 58), t, el('b', '', '×' + (P.n[k] || 0))); b.setAttribute('aria-pressed', on);
+    b.onclick = () => { if (on) P.eq = P.eq.filter(x => x !== k); else P.eq = [...P.eq, k].slice(-3); store(); snd.sfx('tap'); drawFits(); }; g.append(b); }); box.append(g);
+}
+// Dhurata e ditës: një fuqi tjetër çdo ditë, +1 falas dhe +2 me reklamë
+function giftCard(redraw) {
+  const d = dayKey(), k = powerOf(d), c = el('div', 'offer day'), h = el('div', 'pic'), t = el('div'); t.append(el('small', '', L('gift')), el('strong', '', pname(k)), el('span', '', L('has', save.pow.n[k] || 0))); h.append(pic(k, 78), t); c.append(h);
+  const got = n => { give(k, n); store(); snd.sfx('open'); redraw(); };
+  if (save.pow.free !== d) { const b = el('button', 'btn', L('giftFree')); b.onclick = () => { save.pow.free = d; got(1); }; c.append(b); }
+  if (ads.ADS && save.gift !== d) { const b = el('button', 'btn ad', L('giftBtn')); b.insertAdjacentHTML('afterbegin', svg('M4 5h16v14H4zM10 9v6l5-3z')); b.onclick = async () => { if (await watch()) { save.gift = d; got(2); } }; c.append(b); }
+  if (save.pow.free === d && (!ads.ADS || save.gift === d)) c.append(el('p', '', L('giftDone'))); return c;
+}
+const giftReady = () => save.pow.free !== dayKey() || (ads.ADS && save.gift !== dayKey());
 function shuffle() {
   const n = total(), any = a => a[(Math.random() * a.length) | 0];
   for (const w of ['r', 'c']) for (const part of Object.keys(save.look[w])) save.look[w][part] = any((part === 'sp' ? art.PAIR_NEED.map((_, i) => i) : art.OPTIONS[part].map(o => o[0])).filter(k => needOf(part, k) <= n && inShop(part, k)));
@@ -105,26 +127,26 @@ function drawStage(t, dt) {
 }
 function drawHome() {
   $('#bOnline').hidden = !ONLINE; $('#bCups').parentNode.classList.toggle('solo', !ONLINE);
-  $('#bShop').hidden = !shop.SHOP; $('.foot').classList.toggle('many', shop.SHOP); $('#bShop').setAttribute('aria-label', L('shop')); $('#bShop').classList.toggle('new', save.gift !== dayKey());
+  $('#bShop').hidden = !shop.SHOP; $('.foot').classList.toggle('many', shop.SHOP); $('#bShop').setAttribute('aria-label', L('shop')); $('#bShop').classList.toggle('new', giftReady()); $('#bFits').classList.toggle('new', !shop.SHOP && giftReady());
   $('#bFits').replaceChildren(icon(21, c => me(c)), L("fits"), icon(24, c => { c.scale(0.8, 0.8); foe(c, 'S', 0, 'walk'); }));
   $('#bPlay').textContent = save.stars[0] ? L('cont', nextLevel() + 1) : L('play');
   $('#bCups').textContent = L('cups'); $('#bDaily').textContent = L('daily'); $('#bDaily').classList.toggle('new', save.p.daily.d !== dayKey()); $('#bProf').replaceChildren(el('b', '', rankOf(save.p.xp)), L('profile'));
   $('#bLevels').textContent = L('levels'); $('#bEndless').textContent = L('endless'); $('#bSet').setAttribute('aria-label', L('settings')); $('#bOnline').textContent = L('online'); $('#bLang span').textContent = L('langName'); $('#bLang').setAttribute('aria-label', L('lang') + ': ' + L('langName'));
-  starTag($('#best'), `${total()}/120` + (save.endless ? ' · ' + L('best', save.endless) : '')); fit();
+  starTag($('#best'), `${total()}/${MAXSTARS}` + (save.endless ? ' · ' + L('best', save.endless) : '')); fit();
   document.documentElement.lang = save.set.lang;
 }
 function drawLevels() {
   $('#levels h2').textContent = L('levels'); const list = $('#levels .list'); list.replaceChildren(); let now;
   const unlocked = i => i === 0 || save.stars[i - 1] || save.stars[i];
-  const w = Math.min(innerWidth, 560), H = 750, pt = i => [w * (0.5 + 0.29 * Math.sin((base + i) * 1.05)), i < 0 ? -78 : i > 7 ? H + 126 : 126 + i * 80]; let base = 0;
-  $('#levels .bar .tot')?.remove(); const tot = el('span', 'tot'); starTag(tot, `${total()}/120`); $('#levels .bar').append(tot);
+  const w = Math.min(innerWidth, 560), pt = i => [w * (0.5 + 0.29 * Math.sin((base + i) * 1.05)), i < 0 ? -78 : i >= size ? H + 126 : 126 + i * 80]; let base = 0, next = 0, size = 8, H = 750;
+  $('#levels .bar .tot')?.remove(); const tot = el('span', 'tot'); starTag(tot, `${total()}/${MAXSTARS}`); $('#levels .bar').append(tot);
   TEXT[save.set.lang].worlds.forEach((name, k) => {
-    base = k * 8; const box = el('div', 'band'), cv = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1); box.style.height = H + 'px'; box.style.width = w + 'px';
+    base = next; size = art.WORLD[k]; next += size; H = 110 + size * 80; const from = base, box = el('div', 'band'), cv = document.createElement('canvas'), d = Math.min(1.5, devicePixelRatio || 1); box.style.height = H + 'px'; box.style.width = w + 'px';
     cv.width = w * d; cv.height = H * d; const c = cv.getContext('2d'); c.scale(d, d); art.mapBand(c, w, H, k, pt); cv.setAttribute('aria-hidden', 'true');
-    const head = el('h3', '', name), sum = el('span'); starTag(sum, LV.slice(base, base + 8).reduce((a, _, q) => a + (save.stars[base + q] || 0), 0) + '/24'); head.append(sum); head.style.background = art.THEMES[k].top; head.style.boxShadow = `0 5px 0 ${art.THEMES[k].side}`;
+    const head = el('h3', '', name), sum = el('span'); starTag(sum, LV.slice(from, from + size).reduce((a, _, q) => a + (save.stars[from + q] || 0), 0) + `/${size * 3}`); head.append(sum); head.style.background = art.THEMES[k].top; head.style.boxShadow = `0 5px 0 ${art.THEMES[k].side}`;
     box.append(cv, head);
     if (!unlocked(base)) box.classList.add('shut');
-    for (let q = 0; q < 8; q++) {
+    for (let q = 0; q < size; q++) {
       const i = base + q, b = el('button', 'lv', i + 1), s = save.stars[i] || 0, [x, y] = pt(q); b.disabled = !unlocked(i); b.style.left = x + 'px'; b.style.top = y + 'px';
       b.setAttribute('aria-label', L('level', i + 1) + (b.disabled ? ', ' + L('locked') : s ? `, ${s}/3` : ''));
       if (s) { const r = el('div'); for (let z = 0; z < 3; z++) r.append(icon(z === 1 ? 25 : 21, c => art.star(c, z < s))); b.append(r); if (s === 3) b.classList.add('full'); }
@@ -145,7 +167,7 @@ function drawSettings() {
   }
   const lang = el('button', 'row', L('lang')); lang.append(el('span', '', L('langName'))); lang.onclick = pickLang;
   const rs = el('button', 'row', L('reset')); rs.style.color = '#a51d35'; let armed = false;
-  rs.onclick = () => { if (!armed) { armed = true; rs.textContent = L('sure'); return; } save.stars = []; save.endless = 0; save.tips = []; save.look = art.freshLook(); if (save.p.world) career.drop().catch(() => {}); save.p = freshP(); shop.sync(); store(); rs.textContent = L('done'); armed = false; };
+  rs.onclick = () => { if (!armed) { armed = true; rs.textContent = L('sure'); return; } save.stars = []; save.endless = 0; save.tips = []; save.look = art.freshLook(); photo.reset(); save.pow = freshPow(); if (save.p.world) career.drop().catch(() => {}); save.p = freshP(); shop.sync(); store(); rs.textContent = L('done'); armed = false; };
   if (ads.privacy) { const p = el('button', 'row', L('adPriv')); p.onclick = ads.privacyForm; box.append(p); }
   box.append(lang, rs, ...(ONLINE ? [el('p', '', L('privacy'))] : []));
 }
@@ -176,8 +198,7 @@ async function drawShop() {
   const K = { ...art.freshLook().r, sp: 7 }, D = { ...art.freshLook().c, sp: 7, hat: 'none' };
   card('o1', [icon(104, c => art.mouse(c, 0, false, K)), icon(120, c => { c.scale(0.84, 0.84); art.cat(c, 'S', 0, 'hunt', D); })], L('starter'), L('starterTip'), pay(shop.STARTER));
   card('o2', [icon(84, c => { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(-0.36, -0.26, 0.72, 0.5, 0.08); c.fill(); c.fillStyle = '#8a5be0'; c.beginPath(); c.moveTo(-0.08, -0.13); c.lineTo(0.15, 0); c.lineTo(-0.08, 0.12); c.fill(); c.strokeStyle = '#ee3d55'; c.lineWidth = 0.09; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, 0.42, 0, 7); c.moveTo(-0.3, -0.3); c.lineTo(0.3, 0.3); c.stroke(); })], L('noAds'), L('noAdsTip'), pay(shop.NO_ADS));
-  const had = save.gift === today, g = el('button', 'btn ' + (had ? 'alt' : 'ad'), had ? L('giftDone') : L('giftBtn')); if (!had) g.insertAdjacentHTML('afterbegin', svg('M4 5h16v14H4zM10 9v6l5-3z')); g.disabled = had; g.onclick = async () => { if (await watch()) { save.gift = today; save.spare++; store(); snd.sfx('open'); drawShop(); } };
-  card('o3', [icon(84, c => art.item(c, 7))], L('gift'), L('spare', save.spare), g);
+  box.append(giftCard(drawShop));
   const r = el('button', 'btn alt', L('restore')); r.onclick = async () => { r.disabled = true; const ok = await shop.restore(); toast(c => art.star(c, ok), L('shop'), L(ok ? 'restored' : 'shopOff')); if (screen === 'shop') drawShop(); }; box.append(r);
 }
 async function watch() { const r = await ads.reward(); if (r === null) toast(c => art.star(c, false), L('shop'), L('adNone')); return r === true; }
@@ -201,12 +222,14 @@ function resume() { close(); paused = false; last = 0; }
 
 // ---- Fillimi i nivelit
 const face = (c, k) => { c.translate(0, 0.02); c.scale(0.82, 0.82); foe(c, k, 0, 'hunt'); };
+const puddle = (c, f, l) => { art.ell(c, 0, 0.03, 0.44, 0.34, l); art.ell(c, 0, 0.03, 0.39, 0.29, f); c.strokeStyle = l; c.lineWidth = 0.05; c.lineCap = 'round'; for (const [x, y] of [[-0.22, -0.02], [-0.02, 0.14]]) { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 0.08, y - 0.08, x + 0.16, y); c.quadraticCurveTo(x + 0.24, y + 0.08, x + 0.3, y); c.stroke(); } };
 const TIPS = { cheese: c => food(c), milk: c => art.milk(c), pepper: c => art.pepper(c), tunnel: c => art.tunnel(c, 'a'), C: c => face(c, 'C'), A: c => face(c, 'A'), gate: c => art.gate(c, false, false),
+  water: c => puddle(c, '#4fb6e6', '#d6f3ff'), ice: c => puddle(c, '#aee4fb', '#fff'), storm: c => { c.lineCap = 'round'; for (const [y, w, f] of [[-0.25, 0.3, '#e8b566'], [-0.08, 0.38, '#d99a45'], [0.1, 0.26, '#e8b566'], [0.26, 0.15, '#c98a3a']]) { c.strokeStyle = f; c.lineWidth = 0.12; c.beginPath(); c.moveTo(-w, y); c.quadraticCurveTo(0, y + 0.14, w, y); c.stroke(); } },
   dark: c => { c.fillStyle = '#130f25'; c.beginPath(); c.arc(0, 0, 0.46, 0, 7); c.fill(); art.catEye(c, -0.14, 0, true); art.catEye(c, 0.14, 0, true); } };
 function tipsFor(l) {
   const s = l.rows.join(''), t = ['cheese'];
-  for (const [ch, k] of [['L', 'milk'], ['P', 'pepper'], ['a', 'tunnel'], ['C', 'C'], ['A', 'A'], ['G', 'gate']]) if (s.includes(ch)) t.push(k);
-  if (l.dark) t.push('dark'); return t.filter(k => !save.tips.includes(k));
+  for (const [ch, k] of [['L', 'milk'], ['P', 'pepper'], ['a', 'tunnel'], ['C', 'C'], ['A', 'A'], ['G', 'gate'], ['w', 'water'], ['i', 'ice']]) if (s.includes(ch)) t.push(k);
+  if (l.dark) t.push('dark'); if (l.storm) t.push('storm'); return t.filter(k => !save.tips.includes(k));
 }
 let revived = false, waiting = false;
 let mode = null; // turne ose sfida e ditës
@@ -214,7 +237,8 @@ function beginMode(l, lives, m) { ads.before(() => { endless = null; mode = m; b
 function begin(l, lives) {
   close(); if (screen !== 'game') { screen = 'game'; document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === 'game')); }
   const box = $('#area').getBoundingClientRect(); if (box.width > box.height * 1.1) l = sideways(l); revived = false; waiting = false; $('#hint').className = '';
-  game = new Game(l, (Math.random() * 1e9) | 0, lives); game.theme = art.THEMES[mode ? mode.th : endless ? (endless.round - 1) % 5 : l.world - 1];
+  game = new Game(l, (Math.random() * 1e9) | 0, lives); game.theme = art.THEMES[mode ? mode.th : endless ? (endless.round - 1) % art.THEMES.length : l.world - 1];
+  used = new Set(); loan = mode?.kind === 'daily' ? { k: powerOf(mode.d), n: 2 } : null; powerBar();
   $('#game').style.background = game.theme.bg; fx = []; notes = []; close1 = false; combo = 0; comboT = -9; shake = 0; paused = false; last = 0; fit(); hud();
   const q = tipsFor(l), step = () => {
     const k = q.shift(); if (!k) { resume(); iris(); return; }
@@ -229,6 +253,16 @@ function firstPlay() {
   save.tips.push('cheese'); lvl = 0; begin(LV[0], 3); waiting = true; const h = $('#hint'); h.className = matchMedia('(pointer:coarse)').matches ? 'on touch' : 'on';
 }
 function startEndless() { ads.before(() => { mode = null; endless = { round: 1, score: 0, seed: (Math.random() * 1e6) | 0 }; begin(endlessLevel(1, endless.seed), 1); }); }
+// Fuqitë në lojë: te nivelet dhe „Pa fund" tuat, te Sfida e ditës ajo që jep dita
+let loan = null;
+const usable = () => (mode ? (mode.kind === 'daily' ? [loan.k] : []) : save.pow.eq.filter(k => save.pow.n[k] > 0 || used.has(k))), left = k => (mode ? loan.n : save.pow.n[k] || 0); let used = new Set();
+function powerBar() {
+  const b = $('#pows'), L1 = usable(); b.replaceChildren(...L1.map((k, i) => { const x = el('button', 'pwb'), n = left(k); x.append(pic(k, 46), el('b', '', n)); x.disabled = !n; x.setAttribute('aria-label', `${pname(k)} (${n}), ${i + 1}`); x.onpointerdown = e => { e.stopPropagation(); }; x.onclick = () => usePower(i); return x; })); b.hidden = !L1.length;
+}
+function usePower(i) {
+  const k = usable()[i]; if (!k || !left(k) || paused || waiting || !game || game.net || !game.use(k)) return; if (mode) loan.n--; else { save.pow.n[k]--; used.add(k); store(); }
+  const p = game.pos(game.mouse); burst(p.x, p.y, powCol(k), 22); say(p.x, p.y - 0.3, pname(k), '#fff', 0.85, 1.2); buzz(true); powerBar();
+}
 function hud() {
   const g = game, l = $('#hL'), c = $('#hC'); l.replaceChildren(); c.replaceChildren();
   if (endless) l.append(icon(28, food), String(endless.score)); else for (let k = 0; k < 3; k++) { const h = icon(30, x => me(x)); h.style.opacity = k < g.lives ? 1 : 0.22; l.append(h); }
@@ -236,6 +270,7 @@ function hud() {
   if (mode) { const s = g.got * 10; $('#hN').replaceChildren(...(mode.goal ? [icon(30, x => { x.scale(0.8, 0.8); art.cat(x, 'S', 0, 'hunt', mode.foe); }), `${s}/${mode.goal}`] : [L('score', s)])); } else $('#hN').textContent = endless ? L('round', endless.round) : L('level', lvl + 1);
   c.append(icon(28, food), `${g.got}/${g.total}`); c.setAttribute('aria-label', `${TEXT[save.set.lang].items[save.look.r.sp]}: ${g.got}/${g.total}`);
 }
+const prizeTag = (k, n) => { const d = el('div', 'prize'); d.append(pic(k, 40), el('strong', '', `${pname(k)} +${n}`)); return d; };
 function newFit([part, key]) {
   const T = TEXT[save.set.lang], b = el('button', 'gift'), look = { ...save.look.r, [part]: key }, name = part === 'sp' ? `${T.runners[key]} & ${T.chasers[key]}` : part === 'col' ? T.gold : `${T.parts[part]}: ${T.opt[key]}`, txt = el('div'), sub = el('small', '', L('wear'));
   if (part === 'sp') look.col = 0; txt.append(el('strong', '', L('newFit', name)), sub); b.append(icon(54, c => art.mouse(c, 0, false, look)), txt);
@@ -256,20 +291,22 @@ const track = tracker(save, (k, v) => { const T = TEXT[save.set.lang];
   if (k === 'rank') toast(c => art.star(c, true), L('rank', v), L('profile')); else if (k === 'mission') toast(c => medal(c, 'streak', 3), T.mis[v[0]].replace('{n}', v[1]), '+60 ✓'); else toast(c => medal(c, v[0], v[1]), L('newBadge'), T.ach[v[0]].replace('{n}', tierNeed(v)));
 });
 const tierNeed = ([k, t]) => TIERS[k][t - 1];
-const xpTag = n => el('p', 'gain', `+${n} ${TEXT[save.set.lang].stat.xp}`), after = () => { track.played(); track.check(); store(); };
-const career = setupCareer({ $, el, icon, L, T: () => TEXT[save.set.lang], open, close, show, save, store, snd, M: track, begin: beginMode, confetti, starTag, xpTag, after, screen: () => screen });
+const xpTag = n => el('p', 'gain', `+${n} ${TEXT[save.set.lang].stat.xp}`), after = () => { photo.news(); track.played(); track.check(); store(); };
+const CAM = 'M4 8h3.5L9 5h6l1.5 3H20v11H4zM12 10a3.4 3.4 0 1 0 .01 0';
+const photo = setupPhoto({ el, icon, L, T: () => TEXT[save.set.lang], open, save, store, snd, toast, art, me: (c, t, r) => art.mouse(c, t, r, save.look.r) });
+const career = setupCareer({ prizeTag, starRow: s => { const r = el('div', 'stars'); for (let k = 0; k < 3; k++) r.append(icon(k === 1 ? 80 : 62, c => art.star(c, k < s))); return r; }, icons: (c, n, k) => { if (n) { c.scale(1, 1); art.star(c, true); } else { c.globalAlpha = 0.55; power(c, k); } }, pic, pname, give, giftCard, adBtn: (t, f) => adBtn(t, f), watch, photo, mine, cam: () => svg(CAM),  $, el, icon, L, T: () => TEXT[save.set.lang], open, close, show, save, store, snd, M: track, begin: beginMode, confetti, starTag, xpTag, after, screen: () => screen });
 // ---- Loja online
-function beginNet(g, th) {
+function beginNet(g, th) { $('#pows').hidden = true;
   endless = null; mode = null; close(); screen = 'game'; document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === 'game')); $('#game').classList.add('net');
   game = g; g.theme = art.THEMES[th]; $('#game').style.background = g.theme.bg; fx = []; notes = []; close1 = false; combo = 0; comboT = -9; shake = 0; paused = false; last = 0; fit(); iris();
 }
 function hudNet(S, mine) {
-  const l = $('#hL'), c = $('#hC'), key = JSON.stringify([S.pl.map(p => [p.n, p.s, p.on]), S.run, game.got, game.lives]); $('#hN').textContent = String(Math.ceil(S.t)); $('#hN').classList.toggle('low', S.ph === 'play' && S.t < 10);
+  const l = $('#hL'), c = $('#hC'), key = JSON.stringify([S.pl.map(p => [p.n, p.s, p.on, !!p.pic]), S.run, game.got, game.lives]); $('#hN').textContent = String(Math.ceil(S.t)); $('#hN').classList.toggle('low', S.ph === 'play' && S.t < 10);
   if (l.dataset.k === key) return; l.dataset.k = key;
-  l.replaceChildren(...S.pl.map(p => { const d = el('span', 'chip' + (p === mine ? ' me' : ''), p.s); d.style.setProperty('--c', PCOL[p.n]); d.prepend(icon(23, x => { if (p.n === S.run) art.mouse(x, 0, false, p.k.r); else { x.scale(0.8, 0.8); art.cat(x, 'S', 0, 'walk', p.k.c); } })); if (!p.on) d.style.opacity = 0.35; return d; }));
+  l.replaceChildren(...S.pl.map(p => { const d = el('span', 'chip' + (p === mine ? ' me' : ''), p.s); d.style.setProperty('--c', PCOL[p.n]); d.prepend(icon(p.pic ? 28 : 23, x => { if (p.pic) round(x, p.pic, PCOL[p.n]); else if (p.n === S.run) art.mouse(x, 0, false, p.k.r); else { x.scale(0.8, 0.8); art.cat(x, 'S', 0, 'walk', p.k.c); } })); if (!p.on) d.style.opacity = 0.35; return d; }));
   const hp = el('span', 'hps'); for (let k = 0; k < 3; k++) hp.append(el('i', k < game.lives ? 'hp' : 'hp no')); hp.setAttribute('aria-label', `${L('lives')}: ${game.lives}`); c.replaceChildren(icon(20, x => art.item(x, game.runLook.sp)), `${game.got}/${game.total}`, hp);
 }
-const online = setup({ $, el, icon, L, open, close, show, save, snd, buzz, native, confetti, begin: beginNet, hud: hudNet, done: (win, pts) => { if (win) save.p.wins++; track.gain(pts * 3 + (win ? 60 : 10)); after(); career.push(); }, game: () => game, end: () => { game = null; $('#hL').dataset.k = ''; },
+const online = setup({ photo, mine, toast,  $, el, icon, L, open, close, show, save, snd, buzz, native, confetti, begin: beginNet, hud: hudNet, done: (win, pts) => { if (win) save.p.wins++; track.gain(pts * 3 + (win ? 60 : 10)); after(); career.push(); }, game: () => game, end: () => { game = null; $('#hL').dataset.k = ''; },
   emote: (n, f) => { if (!game?.net) return; const e = n === game.runN ? game.mouse : game.cats.find(c => c.n === n); if (e) { const p = game.pos(e); say(p.x, p.y - 0.4, f, '#fff', 1.3, 1.8); } } });
 const adBtn = (t, f) => (ads.ADS ? [[t, f, 'ad']] : []), go = ads.ADS ? 'cont' : '';
 const lifeBtns = () => (revived ? [] : [...(save.spare > 0 && shop.SHOP ? [[L('useSpare', save.spare), () => { save.spare--; store(); backToLife(); }, 'spare']] : []), ...adBtn(L('adLife'), revive)]);
@@ -286,11 +323,11 @@ function finish() {
     open([el('h2', '', rec ? L('record') : L('lost')), icon(96, food), el('p', '', `${L('score', endless.score)} · ${L('round', endless.round)}`), xpTag(xp)], [[L('again'), startEndless], [L('home'), () => show('home')]], () => show('home')); return;
   }
   if (g.state === 'won') {
-    const s = g.stars(), last = lvl === LV.length - 1, had = total(), first = !save.stars[lvl]; save.stars[lvl] = Math.max(save.stars[lvl] || 0, s); store();
+    const s = g.stars(), last = lvl === LV.length - 1, had = total(), first = !save.stars[lvl]; const prize = s === 3 && (save.stars[lvl] || 0) < 3 ? POWERS[(lvl * 3) % 7] : null; if (prize) give(prize, 1); save.stars[lvl] = Math.max(save.stars[lvl] || 0, s); store();
     track.count('levels'); const now = total(), xp = track.gain((first ? 50 : 10) + (now - had) * 25); after(); career.push(); const fresh = [...art.PAIR_NEED.map((v, k) => ['sp', k, v]), ...Object.keys(art.OPTIONS).flatMap(p => art.OPTIONS[p].map(([k, v]) => [p, k, v]))].filter(o => o[2] > had && o[2] <= now);
     const st = el('div', 'stars'), ul = el('ul', 'goals'); for (let k = 0; k < 3; k++) { const x = icon(k === 1 ? 92 : 70, c => art.star(c, k < s)); if (k < s) { x.style.animation = `starin .45s ${0.25 + k * 0.28}s cubic-bezier(.2,1.8,.4,1) backwards`; setTimeout(() => snd.sfx('star', k), 260 + k * 280); } st.append(x); }
     for (const [ok, t] of [[true, L('s1')], [g.lives >= 3, L('s2')], [g.time <= g.level.par, L('s3', g.level.par)]]) { const li = el('li', ok ? '' : 'no'); li.append(icon(20, c => art.star(c, ok)), t); ul.append(li); }
-    open([el('h2', '', last ? L('finished') : L('won')), st, ul, el('p', '', L('time', g.time.toFixed(1))), xpTag(xp), ...fresh.slice(0, 2).map(newFit)], [...(last ? [] : [[L('next'), () => start(lvl + 1), go]]), ...adBtn(L('adDouble'), async b => { if (b.done) return; b.done = true; if (await watch()) { track.gain(xp); track.check(); store(); $('.gain')?.replaceWith(xpTag(xp * 2)); b.remove(); } else b.done = false; }), [L('again'), () => start(lvl)], [L('quit'), () => show('levels')]], () => show('levels')); confetti();
+    open([el('h2', '', last ? L('finished') : L('won')), st, ul, el('p', '', L('time', g.time.toFixed(1))), xpTag(xp), ...(prize ? [prizeTag(prize, 1)] : []), ...fresh.slice(0, 2).map(newFit)], [...(last ? [] : [[L('next'), () => start(lvl + 1), go]]), ...adBtn(L('adDouble'), async b => { if (b.done) return; b.done = true; if (await watch()) { track.gain(xp); track.check(); store(); $('.gain')?.replaceWith(xpTag(xp * 2)); b.remove(); } else b.done = false; }), [L('again'), () => start(lvl)], [L('quit'), () => show('levels')]], () => show('levels')); confetti();
   } else { after(); open([el('h2', '', L('lost')), icon(130, c => face(c, 'S')), el('p', '', `${TEXT[save.set.lang].items[save.look.r.sp]}: ${g.got}/${g.total}`)], [[L('again'), () => start(lvl), go], ...lifeBtns(), [L('quit'), () => show('levels')]], () => show('levels')); }
 }
 
@@ -299,7 +336,7 @@ const cv = $('#cv'), cx = cv.getContext('2d'), hc = $('#home canvas'), hx = hc.g
 function fit() {
   const d = Math.min(2.5, devicePixelRatio || 1);
   hc.width = innerWidth * d; hc.height = innerHeight * d;
-  const top = $('#home .in').getBoundingClientRect().top; wide = innerWidth > innerHeight * 1.15 && innerHeight <= 640; if (wide) homeBase = innerHeight * 0.86; else if (top) homeBase = Math.min(innerHeight * 0.655, top - 22);
+  const top = $('#home .in').getBoundingClientRect().top; wide = matchMedia('(min-aspect-ratio:23/20) and (max-height:760px),(min-aspect-ratio:1/1) and (min-width:600px) and (max-height:760px)').matches; if (wide) homeBase = innerHeight * 0.86; else if (top) homeBase = Math.min(innerHeight * 0.655, top - 22);
   if (!game) return;
   const r = $('#area').getBoundingClientRect(); if (!r.width) return;
   cv.width = r.width * d; cv.height = r.height * d;
@@ -329,7 +366,7 @@ function draw(t, dt) {
   for (const [i, k] of g.items) at(i % g.w, (i / g.w) | 0, { o: g.net ? c => art.item(c, g.runLook.sp) : food, L: art.milk, P: art.pepper }[k], 0.92 + 0.06 * Math.sin(t * 3 + i));
   const m = g.pos(g.mouse), run = g.mouse.dir >= 0 && g.state === 'play';
   if (g.boost > 0 && run) fx.push({ x: m.x, y: m.y, vx: 0, vy: 0, l: 0.3, c: '#ff7a3c', r: 0.16 });
-  const sh = (p, r) => { cx.fillStyle = '#0000003a'; cx.beginPath(); cx.ellipse(p.x + 0.55, p.y + 0.62, r, r * 0.8, 0, 0, 7); cx.fill(); }; sh(m, 0.26); g.cats.forEach(c => sh(g.pos(c), 0.36));
+  const sh = (p, r) => { cx.fillStyle = '#0000003a'; cx.beginPath(); cx.ellipse(p.x + 0.55, p.y + 0.62, r, r * 0.8, 0, 0, 7); cx.fill(); }; sh(m, 0.26); g.cats.forEach(c => { const p = g.pos(c); sh(p, 0.36); if (g.slow > 0) { cx.strokeStyle = '#3fd0bd'; cx.lineWidth = 0.07; cx.setLineDash([0.18, 0.14]); cx.lineDashOffset = -t * 0.4; cx.beginPath(); cx.arc(p.x + 0.5, p.y + 0.5, 0.55, 0, 7); cx.stroke(); cx.setLineDash([]); } });
   if (g.state === 'play' && !paused && !calm.matches) {
     const R = g.runLook || save.look.r, puffs = (p, a) => { if (a && Math.random() < a[1]) fx.push({ x: p.x + (Math.random() - 0.5) * 0.5, y: p.y + (Math.random() - 0.5) * 0.5, vx: 0, vy: -0.5, l: 0.45, c: a[0][(Math.random() * a[0].length) | 0], r: 0.07 }); };
     if (run) { puffs(m, art.AURA_R[R.sp]); if (R.trail !== 'none' && t - trailT > 0.05) { trailT = t; fx.push({ x: m.x + (Math.random() - 0.5) * 0.22, y: m.y + (Math.random() - 0.5) * 0.22, vx: 0, vy: 0, l: 0.6, k: R.trail, i: trailN++, r: 0.13 }); } }
@@ -338,28 +375,32 @@ function draw(t, dt) {
   if (!g.level.dark) drawFx(dt);
   const cats = () => g.cats.forEach(c => { const p = g.pos(c), mood = g.freeze > 0 ? 'drink' : c.alert > 0 ? 'hunt' : 'walk'; at(p.x, p.y, k => g.net ? art.cat(k, 'S', t + c.t, mood, c.look) : foe(k, c.type, t + c.t, mood), 1.12, turn(c, dt)); });
   if (g.freeze > 0) cats();
-  at(m.x, m.y, c => { if (g.state === 'won') c.globalAlpha = 0.35; g.net ? art.mouse(c, t, run, g.runLook) : me(c, t, run); }, 1.2, turn(g.mouse, dt));
+  at(m.x, m.y, c => { if (g.state === 'won') c.globalAlpha = 0.35; if (g.hidden > 0) c.globalAlpha = 0.45 + 0.15 * Math.sin(t * 10); g.net ? art.mouse(c, t, run, g.runLook) : me(c, t, run); }, 1.2, turn(g.mouse, dt));
+  if (g.shield) { cx.fillStyle = '#7fd6ff33'; cx.strokeStyle = '#bfeaff'; cx.lineWidth = 0.06; cx.beginPath(); cx.arc(m.x + 0.5, m.y + 0.5, 0.58 + 0.03 * Math.sin(t * 5), 0, 7); cx.fill(); cx.stroke(); }
+  if (g.magnet > 0) for (let i = 0; i < 3; i++) { const z = (t * 0.9 + i / 3) % 1; cx.strokeStyle = `rgba(238,61,85,${0.75 * z})`; cx.lineWidth = 0.07; cx.beginPath(); cx.arc(m.x + 0.5, m.y + 0.5, 0.4 + 2.2 * (1 - z), 0, 7); cx.stroke(); }
   if (g.freeze <= 0) cats();
   g.cats.forEach(c => { if (c.alert > 0 && g.freeze <= 0) { const p = g.pos(c); cx.fillStyle = '#e02b3c'; cx.beginPath(); cx.roundRect(p.x + 0.44, p.y - 0.42, 0.12, 0.26, 0.05); cx.roundRect(p.x + 0.44, p.y - 0.12, 0.12, 0.11, 0.05); cx.fill(); } });
   if (g.net) for (const e of [g.mouse, ...g.cats]) { // kush është kush
     const n = e === g.mouse ? g.runN : e.n; if (!n) continue; const p = g.pos(e), y = Math.max(0.62, p.y - 0.2) + (n === g.myN ? Math.sin(t * 6) * 0.06 : 0), z = n === g.myN ? 0.26 : 0.16; cx.fillStyle = PCOL[n]; cx.strokeStyle = '#20193f'; cx.lineWidth = 0.08; cx.lineJoin = 'round'; cx.beginPath(); cx.moveTo(p.x + 0.5 - z, y - z); cx.lineTo(p.x + 0.5 + z, y - z); cx.lineTo(p.x + 0.5, y + z * 0.5); cx.closePath(); cx.stroke(); cx.fill();
   }
-  if (g.level.dark) {
-    const s = shade.getContext('2d'); s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, shade.width, shade.height); s.fillStyle = 'rgba(12,8,28,.94)'; s.fillRect(0, 0, shade.width, shade.height);
+  const dust = g.level.storm ? Math.max(0, Math.min(1, Math.min((g.clock % 9) - 5, 9 - (g.clock % 9)) * 1.6)) : 0; // 5 s qartë, pastaj 4 s rërë
+  if (g.level.dark || dust > 0) {
+    const s = shade.getContext('2d'); s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, shade.width, shade.height); s.fillStyle = g.level.dark ? 'rgba(12,8,28,.94)' : `rgba(196,138,70,${0.95 * dust})`; s.fillRect(0, 0, shade.width, shade.height);
     s.globalCompositeOperation = 'destination-out'; s.setTransform(u, 0, 0, u, ox, oy);
     const hole = (a, b, r) => { const w = s.createRadialGradient(a, b, r * 0.45, a, b, r); w.addColorStop(0, '#000'); w.addColorStop(1, '#0000'); s.fillStyle = w; s.fillRect(a - r, b - r, 2 * r, 2 * r); };
     hole(m.x + 0.5, m.y + 0.5, 3.6); if (g.exitOpen) hole(g.exit.x + 0.5, g.exit.y + 0.5, 1.8);
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.drawImage(shade, 0, 0); cx.setTransform(u, 0, 0, u, ox, oy);
+    if (!g.level.dark && !calm.matches) { cx.lineCap = 'round'; for (let i = 0; i < 16; i++) { const y = (i * 3.7 + 1) % g.h, x = (i * 5.3 + t * (7 + i % 4)) % (g.w + 6) - 4; cx.strokeStyle = `rgba(255,226,168,${0.5 * dust})`; cx.lineWidth = 0.06; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + 2.4, y - 0.12); cx.stroke(); } }
     if (g.freeze <= 0) g.cats.forEach(c => { const p = g.pos(c); at(p.x, p.y, k => { art.catEye(k, -0.11, -0.24, c.alert > 0); art.catEye(k, 0.11, -0.24, c.alert > 0); }, 1.02, c.rot); });
   }
   if (g.level.dark) drawFx(dt); cx.globalAlpha = 1;
   notes = notes.filter(n => (n.l -= dt) > 0); cx.textAlign = 'center'; cx.lineJoin = 'round';
   for (const n of notes) { const a = 1 - n.l / n.d, z = n.s * Math.min(1, a * 9) * (1 + 0.25 * Math.max(0, 0.2 - a)); cx.save(); cx.globalAlpha = Math.min(1, n.l * 3); cx.translate(Math.max(2, Math.min(g.w - 2, n.x + 0.5)), Math.max(1.4, n.y - a * 1.1)); cx.scale(z / 40, z / 40); cx.font = '800 40px Baloo'; cx.lineWidth = 9; cx.strokeStyle = '#20193f'; cx.strokeText(n.t, 0, 0); cx.fillStyle = n.c; cx.fillText(n.t, 0, 0); cx.restore(); }
   // Rreziku: skajet skuqen kur macja është afër
-  const dz = g.net && !g.iRun || g.freeze > 0 || g.state !== 'play' ? 9 : Math.min(9, ...g.cats.map(c => { const p = g.pos(c); return Math.hypot(p.x - m.x, p.y - m.y); }));
+  const dz = g.net && !g.iRun || g.freeze > 0 || g.hidden > 0 || g.state !== 'play' ? 9 : Math.min(9, ...g.cats.map(c => { const p = g.pos(c); return Math.hypot(p.x - m.x, p.y - m.y); }));
   $('#dng').style.opacity = dz < 3.2 ? ((3.2 - dz) / 2.4 * (0.75 + 0.25 * Math.sin(t * 9))).toFixed(2) : 0;
   if (dz < 1.35) close1 = true; else if (dz > 2.6 && close1) { close1 = false; if (g.state === 'play') { say(m.x, m.y, L('near'), '#8ff0d5', 0.8); snd.sfx('near'); } }
-  const pw = $('.pw'), v = Math.max(g.boost, g.freeze); pw.style.display = v > 0 ? 'block' : 'none'; if (v > 0) { pw.firstChild.style.width = v * 20 + '%'; pw.firstChild.style.background = g.boost > g.freeze ? '#ff7a3c' : '#fff'; }
+  const pw = $('.pw'), T5 = [[g.boost, '#ff7a3c', 6], [g.freeze, '#fff', 5], [g.hidden, '#a58bff', 6], [g.magnet, '#ff5a6e', 8], [g.slow, '#3fd0bd', 8]].filter(a => a[0] > 0).sort((a, b) => b[0] - a[0])[0], v = T5 ? T5[0] : 0; pw.style.display = v > 0 ? 'block' : 'none'; if (v > 0) { pw.firstChild.style.width = Math.min(100, v / T5[2] * 100) + '%'; pw.firstChild.style.background = T5[1]; }
   const ready = g.state === 'ready' && !paused && !waiting; if ($('#say').classList.contains('on') !== ready) { $('#say').textContent = ready ? L('ready') : ''; $('#say').classList.toggle('on', ready); }
 }
 let notes = [], close1 = false, combo = 0, comboT = -9;
@@ -379,6 +420,7 @@ function frame(ms) {
         const p = game.pos(game.mouse);
         if (e === 'cheese') { if (endless) endless.score++; burst(p.x, p.y, art.ITEM_COLOR[(game.runLook || save.look.r).sp]); if (game.net) { snd.sfx(e, 0); if (game.iRun) track.count('items'); continue; } track.count('items'); buzz(); hud(); combo = game.time - comboT < 2.6 && game.time >= comboT ? combo + 1 : 0; comboT = game.time; if (combo) { track.count('combo', combo + 1, true); say(p.x, p.y, 'x' + (combo + 1), '#ffd84d', 0.7 + Math.min(combo, 5) * 0.1); if (combo % 2 === 0) say(p.x, p.y - 1, TEXT[save.set.lang].cheers[Math.min(2, combo / 2 - 1)], '#fff', 0.85, 1.2); } }
         snd.sfx(e, combo); if (e === 'milk' && (!game.net || game.iRun)) track.count('milk'); if (e === 'milk' || e === 'pepper') { burst(p.x, p.y, e === 'milk' ? '#fff' : '#ff7a3c', 16); buzz(); }
+        if (e === 'saved') { burst(p.x, p.y, '#7fd6ff', 24); say(p.x, p.y, L('near'), '#bfeaff', 1, 1.2); shake = 0.6; buzz(true); }
         if (e === 'open') burst(game.exit.x, game.exit.y, '#ffe98a', 20);
         if (e === 'caught') { shake = 1; burst(before.x, before.y, '#e8587a', 18); say(before.x, before.y, TEXT[save.set.lang].hits[game.net ? 0 : save.look.c.sp], '#ff8a7a', 1.1, 1.3); buzz(true); if (!game.net) hud(); }
         if (!game.net) if (e === 'won' || e === 'lost') { const g = game; setTimeout(() => { if (game === g) finish(); }, 750); }
@@ -402,6 +444,7 @@ for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { anch
 const KEYS = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3 };
 addEventListener('keydown', e => {
   if (ads.busy) { e.preventDefault(); return; } snd.unlock(); if (e.target.tagName === 'INPUT') return; if (e.key.startsWith('Arrow') || (e.key === ' ' && e.target.tagName !== 'BUTTON')) e.preventDefault(); if (e.key === 'Escape' || e.key === 'p') { goBack(); return; }
+  if (/^[1-3]$/.test(e.key) && screen === 'game' && !paused) { usePower(+e.key - 1); return; }
   if (KEYS[e.key] !== undefined && screen === 'game' && !paused) { steer(KEYS[e.key]); e.preventDefault(); }
 });
 addEventListener('wheel', e => { if (!e.target.closest?.('.list,.card')) e.preventDefault(); }, { passive: false });
@@ -413,12 +456,15 @@ if (native) { App.addListener('backButton', goBack); App.addListener('appStateCh
 addEventListener('resize', fit); addEventListener('contextmenu', e => e.preventDefault());
 new ResizeObserver(fit).observe(area);
 
-function labels() { const m = $('#bMute'); m.innerHTML = svg('M4 9v6h4l5 4V5L8 9H4' + (save.set.mute ? 'M17 9l5 6M22 9l-5 6' : 'M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11')); m.setAttribute('aria-label', L('mute')); m.setAttribute('aria-pressed', save.set.mute); document.querySelectorAll('.back').forEach(b => b.setAttribute('aria-label', L('back'))); $('#bPause').setAttribute('aria-label', L('pause')); }
+function heading() { // emri i lojës në gjuhën e zgjedhur; fjalët e gjata zvogëlohen që të zënë vend
+  const [a, b] = TITLE[save.set.lang], h = $('#home h1'), l2 = el('span', 'l2'); l2.append(el('b', '', b)); h.replaceChildren(el('span', '', a), l2); h.style.setProperty('--k', Math.min(1, 6.9 / Math.max(a.length, b.length)).toFixed(3)); document.title = L('title');
+}
+function labels() { heading(); const m = $('#bMute'); m.innerHTML = svg('M4 9v6h4l5 4V5L8 9H4' + (save.set.mute ? 'M17 9l5 6M22 9l-5 6' : 'M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11')); m.setAttribute('aria-label', L('mute')); m.setAttribute('aria-pressed', save.set.mute); document.querySelectorAll('.back').forEach(b => b.setAttribute('aria-label', L('back'))); $('#bPause').setAttribute('aria-label', L('pause')); }
 document.querySelectorAll('.back').forEach(b => { b.innerHTML = svg(ICON.back); b.onclick = () => goBack(); });
 $('#bPause').innerHTML = svg(ICON.pause); $('#bPause').onclick = pause;
 [null, 0, null, 3, 2, 1].forEach(d => { const b = d === null ? el('span') : el('button'); if (d !== null) { b.innerHTML = svg(ARROW[d]); b.setAttribute('aria-label', ['↑', '→', '↓', '←'][d]); b.addEventListener('pointerdown', () => steer(d)); } $('#pad').append(b); });
 $('#bPlay').onclick = () => start(nextLevel()); $('#bLevels').onclick = () => show('levels'); $('#bEndless').onclick = startEndless; $('#dice').onclick = shuffle; $('#bFits').onclick = () => show('fits'); $('#bSet').onclick = () => show('settings'); $('#bCups').onclick = () => show('cups'); $('#bDaily').onclick = () => career.daily(); $('#bProf').onclick = () => { career.open(0); show('prof'); }; $('#bOnline').onclick = () => show('online'); $('#bLang').onclick = pickLang; $('#bShop').onclick = () => show('shop'); $('#bShop').innerHTML = svg(CART); $('#bMute').onclick = () => { save.set.mute = !save.set.mute; apply(); labels(); store(); };
 $('#bSet').innerHTML = svg('M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 0 .01 0M8 14.5a2.5 2.5 0 1 0 .01 0'); $('#bLang').innerHTML = svg('M12 3a9 9 0 1 0 .01 0M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18') + '<span></span>';
 ads.rules({ free: () => shop.owns(shop.NO_ADS), levels: () => save.stars.filter(Boolean).length }); shop.setup(save, () => store());
-load().then(ads.init).then(() => { shop.sync(); ads.loaded(); apply(); labels(); show('home'); fit(); requestAnimationFrame(frame); if (ads.POKI && !save.stars.length && !save.p.games) firstPlay(); SplashScreen.hide().catch(() => {}); });
-if (__DEV__) window.__t = { save, shop, snd, draw: () => drawFits(), track, career, get mode() { return mode; }, start, show, get game() { return game; }, steer, LV };
+load().then(photo.load).then(ads.init).then(() => { shop.sync(); ads.loaded(); apply(); labels(); show('home'); fit(); requestAnimationFrame(frame); if (ads.POKI && !save.stars.length && !save.p.games) firstPlay(); SplashScreen.hide().catch(() => {}); });
+if (__DEV__) window.__t = { save, POWERS, usePower, begin: beginMode, photo, online, shop, snd, draw: () => drawFits(), track, career, get mode() { return mode; }, start, show, get game() { return game; }, steer, LV };
