@@ -1,5 +1,6 @@
 import { MORE } from './i18n-more.js';
 import { META } from './i18n-meta.js';
+import { addShop } from './i18n-shop.js';
 export const TEXT = {
   ...MORE,
   sq: {
@@ -64,4 +65,5 @@ export const TEXT = {
   },
 };
 for (const l of Object.keys(TEXT)) Object.assign(TEXT[l], META[l]);
+addShop(TEXT);
 export const LANGS = ['sq', 'en', 'it', 'de', 'fr', 'es', 'tr', 'el'];

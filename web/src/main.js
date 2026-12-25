@@ -7,6 +7,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { Game } from './engine.js';
 import { endlessLevel, sideways } from './generator.js';
 import * as ads from './ads.js';
+import * as shop from './shop.js';
 import { ONLINE } from './config.js';
 import * as art from './art.js';
 import * as snd from './audio.js';
@@ -23,7 +24,7 @@ const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></
 const ICON = { back: 'M15 5l-7 7 7 7', pause: 'M8 5v14M16 5v14' }, ARROW = ['M12 19V5M5 12l7-7 7 7', 'M5 12h14M12 5l7 7-7 7', 'M12 5v14M5 12l7 7 7-7', 'M19 12H5M12 5l-7 7 7 7'];
 const icon = (px, fn) => { const c = art.paint(document.createElement('canvas'), px, fn); c.setAttribute('aria-hidden', 'true'); return c; };
 
-const save = { stars: [], endless: 0, tips: [], look: art.freshLook(), p: freshP(), set: { sound: true, music: true, vib: true, pad: false, lang: 'sq' } };
+const save = { stars: [], endless: 0, tips: [], look: art.freshLook(), p: freshP(), own: [], spare: 0, starter: false, gift: '', set: { sound: true, music: true, vib: true, pad: false, lang: 'sq', mute: false, vm: 0.7, vs: 0.8, song: 0, fx: 0 } };
 async function load() {
   try {
     const v = JSON.parse((await Preferences.get({ key: KEY })).value || 'null');
@@ -44,13 +45,14 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 function show(id) {
   screen = id; document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id)); close(); document.documentElement.scrollTop = document.body.scrollTop = 0;
   if (id !== 'game') { game = null; $('#game').classList.remove('net'); }
-  ({ home: drawHome, levels: drawLevels, fits: drawFits, settings: drawSettings, online: () => online.menu(), cups: () => career.cups(), prof: () => career.profile() }[id])?.();
+  ({ home: drawHome, levels: drawLevels, fits: drawFits, settings: drawSettings, online: () => online.menu(), cups: () => career.cups(), prof: () => career.profile(), shop: () => { drawShop(); shop.sync().then(() => { if (screen === 'shop') drawShop(); }); } }[id])?.();
 }
 const nextLevel = () => { const i = LV.findIndex((_, k) => !save.stars[k]); return i < 0 ? LV.length - 1 : i; };
 const total = () => save.stars.reduce((a, b) => a + (b || 0), 0), me = (c, t, run) => art.mouse(c, t, run, save.look.r), foe = (c, k, t, mood) => art.cat(c, k, t, mood, save.look.c), food = c => art.item(c, save.look.r.sp);
 const starTag = (e, txt) => { e.replaceChildren(icon(24, c => art.star(c, true)), txt); };
 let tab = 0;
-const needOf = (part, key) => part === 'sp' ? art.PAIR_NEED[key] : art.OPTIONS[part].find(o => o[0] === key)[1];
+const needOf = (part, key) => { const n = part === 'sp' ? art.PAIR_NEED[key] : art.OPTIONS[part].find(o => o[0] === key)[1]; return n === Infinity && shop.owns(shop.STARTER) ? 0 : n; };
+const inShop = (part, key) => shop.SHOP || needOf(part, key) !== Infinity; // jashtë Android-it sendet e dyqanit nuk shfaqen
 const nameOf = (who, part, key) => { const T = TEXT[save.set.lang]; return part === 'sp' ? T[who === 'r' ? 'runners' : 'chasers'][key] : part === 'col' ? (key ? '' : T.natural) : T.opt[key]; };
 function drawFits() {
   const T = TEXT[save.set.lang], n = total(), box = $('#fits .wear'), keep = $('#fits .list').scrollTop, K = save.look;
@@ -58,20 +60,24 @@ function drawFits() {
   $('#tabs').replaceChildren(...T.tabs.map((x, i) => { const b = el('button', i === tab ? 'on' : '', x); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', i === tab); b.onclick = () => { tab = i; snd.sfx('tap'); $('#fits .list').scrollTop = 0; drawFits(); }; return b; }));
   box.replaceChildren();
   const chip = (cls, on, need, label, pics, pick) => {
-    const b = el('button', cls + (on ? ' on' : '')), s = el('span'); b.disabled = n < need; b.setAttribute('aria-pressed', on); b.append(...pics);
+    const b = el('button', cls + (on ? ' on' : '')), s = el('span');
+    if (need === Infinity) { b.classList.add('buy'); b.append(...pics); s.innerHTML = svg(CART); s.append(cls.startsWith('pair') ? label : L('shop')); b.setAttribute('aria-label', `${label}, ${L('shop')}`); b.append(s); b.onclick = () => { snd.sfx('tap'); show('shop'); }; return b; }
+    b.disabled = n < need; b.setAttribute('aria-pressed', on); b.append(...pics);
     if (n < need) { starTag(s, `${need}`); s.setAttribute('aria-label', `${label} ${need}`); } else s.textContent = label; if (s.textContent) b.append(s); else b.setAttribute('aria-label', cls);
     b.onclick = () => { pick(); store(); snd.sfx('open'); buzz(); hop = 1; drawFits(); }; return b;
   };
   if (tab === 0) {
     const g = el('div', 'pairs'); art.RUNNERS.forEach((_, i) => {
+      if (!inShop('sp', i)) return;
       const a = { ...art.freshLook().r, sp: i }, z = { ...art.freshLook().c, sp: i };
-      g.append(chip('pair p' + i, K.r.sp === i && K.c.sp === i, art.PAIR_NEED[i], `${T.runners[i]} & ${T.chasers[i]}`, [icon(74, c => { c.scale(0.95, 0.95); art.mouse(c, 0, false, a); }), icon(82, c => { c.scale(0.8, 0.8); art.cat(c, 'S', 0, 'hunt', z); })], () => { K.r.sp = K.c.sp = i; K.r.col = K.c.col = 0; }));
+      g.append(chip('pair p' + i, K.r.sp === i && K.c.sp === i, needOf('sp', i), `${T.runners[i]} & ${T.chasers[i]}`, [icon(74, c => { c.scale(0.95, 0.95); art.mouse(c, 0, false, a); }), icon(82, c => { c.scale(0.8, 0.8); art.cat(c, 'S', 0, 'hunt', z); })], () => { K.r.sp = K.c.sp = i; K.r.col = K.c.col = 0; }));
     }); box.append(g); $('#fits .list').scrollTop = keep; return;
   }
   const who = tab === 1 ? 'r' : 'c', me1 = K[who], pic = (o, px) => icon(px, c => { c.translate(0, 0.02); if (who === 'r') { c.scale(1.02, 1.02); art.mouse(c, 0, false, o); } else { c.scale(0.76, 0.76); art.cat(c, 'S', 0, 'walk', o); } });
   for (const part of ['sp', 'col', 'hat', 'face', 'neck', 'trail']) {
     if (!(part in me1)) continue; const row = el('div', 'opts'), keys = part === 'sp' ? art.RUNNERS.map((_, i) => i) : art.OPTIONS[part].map(o => o[0]);
     for (const k of keys) {
+      if (!inShop(part, k)) continue;
       let p = []; if (part === 'col') { const d = el('i'); d.style.background = k ? art.COLORS[k] : 'conic-gradient(#ff5a6e,#ffc93c,#58b84c,#3f7be0,#8a55d9,#ff5a6e)'; if (k === 10) d.className = 'gold'; p = [d]; }
       else if (part === 'trail') p = [icon(56, c => { if (k === 'none') { c.strokeStyle = '#a79f94'; c.lineWidth = 0.08; c.beginPath(); c.arc(0, 0, 0.25, 0, 7); c.moveTo(-0.17, 0.17); c.lineTo(0.17, -0.17); c.stroke(); } else for (let i = 0; i < 6; i++) puff(c, k, -0.36 + i * 0.14, Math.sin(i * 1.3) * 0.13, 0.05 + i * 0.016, i); })];
       else p = [pic({ ...me1, [part]: k, ...(part === 'sp' ? { col: 0 } : {}) }, 62)];
@@ -83,7 +89,7 @@ function drawFits() {
 }
 function shuffle() {
   const n = total(), any = a => a[(Math.random() * a.length) | 0];
-  for (const w of ['r', 'c']) for (const part of Object.keys(save.look[w])) save.look[w][part] = any((part === 'sp' ? art.PAIR_NEED.map((_, i) => i) : art.OPTIONS[part].map(o => o[0])).filter(k => needOf(part, k) <= n));
+  for (const w of ['r', 'c']) for (const part of Object.keys(save.look[w])) save.look[w][part] = any((part === 'sp' ? art.PAIR_NEED.map((_, i) => i) : art.OPTIONS[part].map(o => o[0])).filter(k => needOf(part, k) <= n && inShop(part, k)));
   store(); snd.sfx('pepper'); hop = 1; drawFits();
 }
 function puff(c, kind, x, y, r, i) { const f = art.TRAILS[kind]; c.fillStyle = f[i % f.length]; if (kind === 'heart') { art.heart(c, x, y, r); return; } if (kind === 'spark') { c.beginPath(); for (let q = 0; q < 8; q++) { const z = q % 2 ? r * 0.45 : r * 1.5, a = q * Math.PI / 4; c.lineTo(x + Math.cos(a) * z, y + Math.sin(a) * z); } c.fill(); return; } c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); if (kind === 'bubble') { c.strokeStyle = '#4b9fd0'; c.lineWidth = r * 0.25; c.stroke(); } }
@@ -99,6 +105,7 @@ function drawStage(t, dt) {
 }
 function drawHome() {
   $('#bOnline').hidden = !ONLINE; $('#bCups').parentNode.classList.toggle('solo', !ONLINE);
+  $('#bShop').hidden = !shop.SHOP; $('.foot').classList.toggle('many', shop.SHOP); $('#bShop').setAttribute('aria-label', L('shop')); $('#bShop').classList.toggle('new', save.gift !== dayKey());
   $('#bFits').replaceChildren(icon(21, c => me(c)), L("fits"), icon(24, c => { c.scale(0.8, 0.8); foe(c, 'S', 0, 'walk'); }));
   $('#bPlay').textContent = save.stars[0] ? L('cont', nextLevel() + 1) : L('play');
   $('#bCups').textContent = L('cups'); $('#bDaily').textContent = L('daily'); $('#bDaily').classList.toggle('new', save.p.daily.d !== dayKey()); $('#bProf').replaceChildren(el('b', '', rankOf(save.p.xp)), L('profile'));
@@ -130,20 +137,50 @@ function drawLevels() {
 }
 function drawSettings() {
   $('#settings h2').textContent = L('settings'); const box = $('#settings .set'); box.replaceChildren();
-  for (const k of ['sound', 'music', 'vib', 'pad']) {
+  box.append(...soundPanel(true));
+  for (const k of ['vib', 'pad']) {
     const b = el('button', 'row', L(k)); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', save.set[k]);
     const s = el('span', 'sw'); s.append(el('i')); b.append(s);
     b.onclick = () => { save.set[k] = !save.set[k]; b.setAttribute('aria-checked', save.set[k]); apply(); store(); }; box.append(b);
   }
   const lang = el('button', 'row', L('lang')); lang.append(el('span', '', L('langName'))); lang.onclick = pickLang;
   const rs = el('button', 'row', L('reset')); rs.style.color = '#a51d35'; let armed = false;
-  rs.onclick = () => { if (!armed) { armed = true; rs.textContent = L('sure'); return; } save.stars = []; save.endless = 0; save.tips = []; save.look = art.freshLook(); if (save.p.world) career.drop().catch(() => {}); save.p = freshP(); store(); rs.textContent = L('done'); armed = false; };
+  rs.onclick = () => { if (!armed) { armed = true; rs.textContent = L('sure'); return; } save.stars = []; save.endless = 0; save.tips = []; save.look = art.freshLook(); if (save.p.world) career.drop().catch(() => {}); save.p = freshP(); shop.sync(); store(); rs.textContent = L('done'); armed = false; };
+  if (ads.privacy) { const p = el('button', 'row', L('adPriv')); p.onclick = ads.privacyForm; box.append(p); }
   box.append(lang, rs, ...(ONLINE ? [el('p', '', L('privacy'))] : []));
 }
 function pickLang() {
   const g = el('div', 'langs'); g.append(...LANGS.map(k => { const b = el('button', k === save.set.lang ? 'on' : '', TEXT[k].langName); b.lang = k; b.setAttribute('aria-pressed', k === save.set.lang); b.onclick = () => { save.set.lang = k; store(); snd.sfx('tap'); labels(); drawHome(); if (screen === 'settings') drawSettings(); close(); }; return b; }));
   open([el('h2', '', L('lang')), g], [], close);
 }
+// Zëri: një buton për ta hequr, volumi veç për muzikën dhe efektet, melodia dhe lloji i tingujve
+function soundPanel(all) {
+  const S = save.set, T = TEXT[S.lang], out = [], put = () => { snd.configure(S); if (S.music) snd.startMusic(); labels(); store(); };
+  const m = el('button', 'row', L('mute')); m.setAttribute('role', 'switch'); const sw = el('span', 'sw'); sw.append(el('i')); m.append(sw); m.setAttribute('aria-checked', S.mute); const mark = () => { m.setAttribute('aria-checked', S.mute); out.slice(1).forEach(x => x.classList.toggle('dim', S.mute)); };
+  m.onclick = () => { S.mute = !S.mute; put(); mark(); snd.sfx('tap'); }; out.push(m);
+  for (const [k, on, name] of [['vm', 'music', 'volMusic'], ['vs', 'sound', 'volFx']]) {
+    const r = el('label', 'row vol', L(name)), i = el('input'), o = el('b'); i.type = 'range'; i.min = 0; i.max = 100; i.step = 5; i.value = S[on] ? Math.round(S[k] * 100) : 0; const fill = () => { o.textContent = i.value + '%'; i.style.setProperty('--v', i.value + '%'); }; fill();
+    i.oninput = () => { const v = +i.value; S[on] = v > 0; if (v) S[k] = v / 100; if (S.mute) { S.mute = false; mark(); } fill(); put(); }; i.onchange = () => { if (k === 'vs') snd.sfx('cheese'); }; r.append(i, o); out.push(r);
+  }
+  if (all) for (const [k, name, list, test] of [['song', 'song', T.songs], ['fx', 'fxStyle', T.fxs, 'open']]) {
+    const r = el('div', 'row pick'), g = el('div', 'seg3'); r.append(el('span', '', L(name)), g); list.forEach((x, i) => { const b = el('button', S[k] === i ? 'on' : '', x); b.setAttribute('aria-pressed', S[k] === i); b.onclick = () => { S[k] = i; if (k === 'song') { S.music = true; const v = out[1].querySelector('input'); if (+v.value === 0) { v.value = Math.round(S.vm * 100); v.oninput(); } } [...g.children].forEach((c, j) => { c.className = i === j ? 'on' : ''; c.setAttribute('aria-pressed', i === j); }); put(); if (test) snd.sfx(test); }; g.append(b); }); out.push(r);
+  }
+  mark(); return out;
+}
+// ---- Dyqani
+const CART = 'M3 4h3l2 11h10l2-8H7M9 20h.01M17 20h.01';
+async function drawShop() {
+  $('#shop h2').textContent = L('shop'); const box = $('#shop .room'), today = dayKey(); starTag($('#shop .tot'), ''); $('#shop .tot').replaceChildren(icon(26, c => me(c)), `+${save.spare}`); $('#shop .tot').setAttribute('aria-label', L('spare', save.spare)); box.replaceChildren();
+  const card = (cls, pics, name, tip, btn) => { const c = el('div', 'offer ' + cls), h = el('div', 'pic'); h.append(...pics); c.append(h, el('h3', '', name), el('p', '', tip), btn); box.append(c); };
+  const pay = (id, cls) => { const own = shop.owns(id), b = el('button', 'btn ' + (own ? 'alt' : ''), own ? L('owned') : shop.price(id) || '…'); b.disabled = own || !shop.price(id); b.onclick = async () => { snd.sfx('tap'); b.disabled = true; const r = await shop.buy(id); if (r === 'ok') { toast(c => art.star(c, true), L('thanks'), L(id === shop.NO_ADS ? 'noAds' : 'starter')); confetti(); } if (r === 'wait') toast(c => art.star(c, false), L('shop'), L('buyWait')); if (screen === 'shop') drawShop(); }; return b; };
+  const K = { ...art.freshLook().r, sp: 7 }, D = { ...art.freshLook().c, sp: 7, hat: 'none' };
+  card('o1', [icon(104, c => art.mouse(c, 0, false, K)), icon(120, c => { c.scale(0.84, 0.84); art.cat(c, 'S', 0, 'hunt', D); })], L('starter'), L('starterTip'), pay(shop.STARTER));
+  card('o2', [icon(84, c => { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(-0.36, -0.26, 0.72, 0.5, 0.08); c.fill(); c.fillStyle = '#8a5be0'; c.beginPath(); c.moveTo(-0.08, -0.13); c.lineTo(0.15, 0); c.lineTo(-0.08, 0.12); c.fill(); c.strokeStyle = '#ee3d55'; c.lineWidth = 0.09; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, 0.42, 0, 7); c.moveTo(-0.3, -0.3); c.lineTo(0.3, 0.3); c.stroke(); })], L('noAds'), L('noAdsTip'), pay(shop.NO_ADS));
+  const had = save.gift === today, g = el('button', 'btn ' + (had ? 'alt' : 'ad'), had ? L('giftDone') : L('giftBtn')); if (!had) g.insertAdjacentHTML('afterbegin', svg('M4 5h16v14H4zM10 9v6l5-3z')); g.disabled = had; g.onclick = async () => { if (await watch()) { save.gift = today; save.spare++; store(); snd.sfx('open'); drawShop(); } };
+  card('o3', [icon(84, c => art.item(c, 7))], L('gift'), L('spare', save.spare), g);
+  const r = el('button', 'btn alt', L('restore')); r.onclick = async () => { r.disabled = true; const ok = await shop.restore(); toast(c => art.star(c, ok), L('shop'), L(ok ? 'restored' : 'shopOff')); if (screen === 'shop') drawShop(); }; box.append(r);
+}
+async function watch() { const r = await ads.reward(); if (r === null) toast(c => art.star(c, false), L('shop'), L('adNone')); return r === true; }
 function apply() { snd.configure(save.set); if (save.set.music) snd.startMusic(); $('#pad').classList.toggle('on', save.set.pad); fit(); }
 
 // ---- Dialogët
@@ -157,9 +194,9 @@ function close() { $('#dlg').classList.remove('on'); $('#dlg').replaceChildren()
 function pause() {
   if (game?.net) { if (!document.hidden) online.leaveAsk(); return; }
   if (!game || paused || game.state === 'won' || game.state === 'lost') return; paused = true;
-  open([el('h2', '', L('pause'))], [[L('resume'), unpause], ...(mode?.kind === 'cup' ? [[L('giveUp'), () => { career.lose(); show('cups'); }]] : mode ? [[L('home'), () => show('home')]] : [[L('restart'), () => endless ? startEndless() : start(lvl)], [endless ? L('home') : L('quit'), () => show(endless ? 'home' : 'levels')]])], unpause);
+  open([el('h2', '', L('pause')), ...soundPanel(false)], [[L('resume'), unpause], ...(mode?.kind === 'cup' ? [[L('giveUp'), () => { career.lose(); show('cups'); }]] : mode ? [[L('home'), () => show('home')]] : [[L('restart'), () => endless ? startEndless() : start(lvl)], [endless ? L('home') : L('quit'), () => show(endless ? 'home' : 'levels')]])], unpause);
 }
-function unpause() { ads.before(resume); }
+function unpause() { ads.again(resume); }
 function resume() { close(); paused = false; last = 0; }
 
 // ---- Fillimi i nivelit
@@ -234,11 +271,13 @@ function hudNet(S, mine) {
 }
 const online = setup({ $, el, icon, L, open, close, show, save, snd, buzz, native, confetti, begin: beginNet, hud: hudNet, done: (win, pts) => { if (win) save.p.wins++; track.gain(pts * 3 + (win ? 60 : 10)); after(); career.push(); }, game: () => game, end: () => { game = null; $('#hL').dataset.k = ''; },
   emote: (n, f) => { if (!game?.net) return; const e = n === game.runN ? game.mouse : game.cats.find(c => c.n === n); if (e) { const p = game.pos(e); say(p.x, p.y - 0.4, f, '#fff', 1.3, 1.8); } } });
-const adBtn = (t, f) => (ads.POKI ? [[t, f, 'ad']] : []), go = ads.POKI ? 'cont' : '';
-async function revive() { const g = game; if (await ads.reward() && game === g) { revived = true; g.revive(); hud(); resume(); } }
+const adBtn = (t, f) => (ads.ADS ? [[t, f, 'ad']] : []), go = ads.ADS ? 'cont' : '';
+const lifeBtns = () => (revived ? [] : [...(save.spare > 0 && shop.SHOP ? [[L('useSpare', save.spare), () => { save.spare--; store(); backToLife(); }, 'spare']] : []), ...adBtn(L('adLife'), revive)]);
+function backToLife() { revived = true; game.revive(); hud(); resume(); }
+async function revive() { const g = game; if (await watch() && game === g) backToLife(); }
 function finish() {
   const g = game; if (!g) return;
-  if (ads.POKI && g.state === 'lost' && !revived && (endless || mode?.kind === 'cup')) { open([el('h2', '', L('lost')), icon(120, c => face(c, 'S'))], [[L('resume'), () => { revived = true; close(); finish(); }, 'cont'], ...adBtn(L('adLife'), revive)], () => { revived = true; close(); finish(); }); return; }
+  if (ads.ADS && g.state === 'lost' && !revived && (endless || mode?.kind === 'cup')) { open([el('h2', '', L('lost')), icon(120, c => face(c, 'S'))], [[L('resume'), () => { revived = true; close(); finish(); }, 'cont'], ...lifeBtns()], () => { revived = true; close(); finish(); }); return; }
    if (g.state === 'won' && g.lives >= 3 && !endless) track.count('clean');
   if (mode) { career.finish(g, mode); return; }
   if (endless) {
@@ -251,8 +290,8 @@ function finish() {
     track.count('levels'); const now = total(), xp = track.gain((first ? 50 : 10) + (now - had) * 25); after(); career.push(); const fresh = [...art.PAIR_NEED.map((v, k) => ['sp', k, v]), ...Object.keys(art.OPTIONS).flatMap(p => art.OPTIONS[p].map(([k, v]) => [p, k, v]))].filter(o => o[2] > had && o[2] <= now);
     const st = el('div', 'stars'), ul = el('ul', 'goals'); for (let k = 0; k < 3; k++) { const x = icon(k === 1 ? 92 : 70, c => art.star(c, k < s)); if (k < s) { x.style.animation = `starin .45s ${0.25 + k * 0.28}s cubic-bezier(.2,1.8,.4,1) backwards`; setTimeout(() => snd.sfx('star', k), 260 + k * 280); } st.append(x); }
     for (const [ok, t] of [[true, L('s1')], [g.lives >= 3, L('s2')], [g.time <= g.level.par, L('s3', g.level.par)]]) { const li = el('li', ok ? '' : 'no'); li.append(icon(20, c => art.star(c, ok)), t); ul.append(li); }
-    open([el('h2', '', last ? L('finished') : L('won')), st, ul, el('p', '', L('time', g.time.toFixed(1))), xpTag(xp), ...fresh.slice(0, 2).map(newFit)], [...(last ? [] : [[L('next'), () => start(lvl + 1), go]]), ...adBtn(L('adDouble'), async b => { if (b.done) return; b.done = true; if (await ads.reward()) { track.gain(xp); track.check(); store(); $('.gain')?.replaceWith(xpTag(xp * 2)); b.remove(); } else b.done = false; }), [L('again'), () => start(lvl)], [L('quit'), () => show('levels')]], () => show('levels')); confetti();
-  } else { after(); open([el('h2', '', L('lost')), icon(130, c => face(c, 'S')), el('p', '', `${TEXT[save.set.lang].items[save.look.r.sp]}: ${g.got}/${g.total}`)], [[L('again'), () => start(lvl), go], ...(revived ? [] : adBtn(L('adLife'), revive)), [L('quit'), () => show('levels')]], () => show('levels')); }
+    open([el('h2', '', last ? L('finished') : L('won')), st, ul, el('p', '', L('time', g.time.toFixed(1))), xpTag(xp), ...fresh.slice(0, 2).map(newFit)], [...(last ? [] : [[L('next'), () => start(lvl + 1), go]]), ...adBtn(L('adDouble'), async b => { if (b.done) return; b.done = true; if (await watch()) { track.gain(xp); track.check(); store(); $('.gain')?.replaceWith(xpTag(xp * 2)); b.remove(); } else b.done = false; }), [L('again'), () => start(lvl)], [L('quit'), () => show('levels')]], () => show('levels')); confetti();
+  } else { after(); open([el('h2', '', L('lost')), icon(130, c => face(c, 'S')), el('p', '', `${TEXT[save.set.lang].items[save.look.r.sp]}: ${g.got}/${g.total}`)], [[L('again'), () => start(lvl), go], ...lifeBtns(), [L('quit'), () => show('levels')]], () => show('levels')); }
 }
 
 // ---- Vizatimi
@@ -374,11 +413,12 @@ if (native) { App.addListener('backButton', goBack); App.addListener('appStateCh
 addEventListener('resize', fit); addEventListener('contextmenu', e => e.preventDefault());
 new ResizeObserver(fit).observe(area);
 
-function labels() { document.querySelectorAll('.back').forEach(b => b.setAttribute('aria-label', L('back'))); $('#bPause').setAttribute('aria-label', L('pause')); }
+function labels() { const m = $('#bMute'); m.innerHTML = svg('M4 9v6h4l5 4V5L8 9H4' + (save.set.mute ? 'M17 9l5 6M22 9l-5 6' : 'M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11')); m.setAttribute('aria-label', L('mute')); m.setAttribute('aria-pressed', save.set.mute); document.querySelectorAll('.back').forEach(b => b.setAttribute('aria-label', L('back'))); $('#bPause').setAttribute('aria-label', L('pause')); }
 document.querySelectorAll('.back').forEach(b => { b.innerHTML = svg(ICON.back); b.onclick = () => goBack(); });
 $('#bPause').innerHTML = svg(ICON.pause); $('#bPause').onclick = pause;
 [null, 0, null, 3, 2, 1].forEach(d => { const b = d === null ? el('span') : el('button'); if (d !== null) { b.innerHTML = svg(ARROW[d]); b.setAttribute('aria-label', ['↑', '→', '↓', '←'][d]); b.addEventListener('pointerdown', () => steer(d)); } $('#pad').append(b); });
-$('#bPlay').onclick = () => start(nextLevel()); $('#bLevels').onclick = () => show('levels'); $('#bEndless').onclick = startEndless; $('#dice').onclick = shuffle; $('#bFits').onclick = () => show('fits'); $('#bSet').onclick = () => show('settings'); $('#bCups').onclick = () => show('cups'); $('#bDaily').onclick = () => career.daily(); $('#bProf').onclick = () => { career.open(0); show('prof'); }; $('#bOnline').onclick = () => show('online'); $('#bLang').onclick = pickLang;
+$('#bPlay').onclick = () => start(nextLevel()); $('#bLevels').onclick = () => show('levels'); $('#bEndless').onclick = startEndless; $('#dice').onclick = shuffle; $('#bFits').onclick = () => show('fits'); $('#bSet').onclick = () => show('settings'); $('#bCups').onclick = () => show('cups'); $('#bDaily').onclick = () => career.daily(); $('#bProf').onclick = () => { career.open(0); show('prof'); }; $('#bOnline').onclick = () => show('online'); $('#bLang').onclick = pickLang; $('#bShop').onclick = () => show('shop'); $('#bShop').innerHTML = svg(CART); $('#bMute').onclick = () => { save.set.mute = !save.set.mute; apply(); labels(); store(); };
 $('#bSet').innerHTML = svg('M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 0 .01 0M8 14.5a2.5 2.5 0 1 0 .01 0'); $('#bLang').innerHTML = svg('M12 3a9 9 0 1 0 .01 0M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18') + '<span></span>';
-Promise.all([load(), ads.init()]).then(() => { ads.loaded(); apply(); labels(); show('home'); fit(); requestAnimationFrame(frame); if (ads.POKI && !save.stars.length && !save.p.games) firstPlay(); SplashScreen.hide().catch(() => {}); });
-if (__DEV__) window.__t = { save, track, career, get mode() { return mode; }, start, show, get game() { return game; }, steer, LV };
+ads.rules({ free: () => shop.owns(shop.NO_ADS), levels: () => save.stars.filter(Boolean).length }); shop.setup(save, () => store());
+load().then(ads.init).then(() => { shop.sync(); ads.loaded(); apply(); labels(); show('home'); fit(); requestAnimationFrame(frame); if (ads.POKI && !save.stars.length && !save.p.games) firstPlay(); SplashScreen.hide().catch(() => {}); });
+if (__DEV__) window.__t = { save, shop, snd, draw: () => drawFits(), track, career, get mode() { return mode; }, start, show, get game() { return game; }, steer, LV };

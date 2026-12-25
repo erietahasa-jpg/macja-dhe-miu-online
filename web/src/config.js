@@ -5,3 +5,10 @@
 export const SERVER = __SERVER__ === 'self' ? location.origin.replace(/^http/, 'ws') : __SERVER__ || '';
 // Në portale, loja online dhe renditja botërore shfaqen vetëm kur ka server
 export const ONLINE = !__POKI__ || !!SERVER;
+
+// ---------- Fitimi (vetëm Android)
+// PARA PUBLIKIMIT: vendos njësitë e tua nga admob.google.com dhe testing: false. ID-ja e aplikacionit shkon te AndroidManifest.xml.
+// Këto janë ID-të zyrtare të provës së Google: nuk paguajnë dhe nuk rrezikojnë llogarinë.
+export const ADMOB = { testing: true, rewarded: 'ca-app-pub-3940256099942544/5224354917', interstitial: 'ca-app-pub-3940256099942544/1033173712' };
+// Krijo të njëjtat ID te Play Console → Monetize → One-time products. Çmimin e vendos atje.
+export const PRODUCTS = { noAds: 'pa_reklama', starter: 'paketa_fillestare' };

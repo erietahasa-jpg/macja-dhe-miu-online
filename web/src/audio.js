@@ -1,17 +1,19 @@
 // Tinguj dhe muzikë të krijuara me kod: asnjë skedar audio, asnjë e drejtë autori e të tretëve.
-let ac, master, mus, next = 0, step = 0, timer = null, opts = { sound: true, music: true };
+let ac, master, mus, fxg, next = 0, step = 0, timer = null, opts = { sound: true, music: true, vm: 0.7, vs: 0.8, song: 0, fx: 0, mute: false };
 let muted = false;
-export function mute(on) { muted = on; if (on) ac?.suspend?.(); else if (ac) ac.resume(); }
+export function mute(on) { muted = on; if (on) ac?.suspend?.(); else if (ac && !opts.mute) ac.resume(); }
 export function unlock() {
-  if (muted) return;
+  if (muted || opts.mute) return;
   try {
-    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination); mus = ac.createGain(); mus.gain.value = 0.35; mus.connect(master); }
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination); mus = ac.createGain(); mus.connect(master); fxg = ac.createGain(); fxg.connect(master); level(); }
     if (ac.state !== 'running') ac.resume();
   } catch { /* pa zë */ }
 }
-export function configure(o) { opts = o; if (!o.music) stopMusic(); }
+const level = () => { if (ac) { mus.gain.value = 0.7 * opts.vm ** 1.5; fxg.gain.value = 1.4 * opts.vs ** 1.5; } };
+export function configure(o) { const song = playing; opts = o; level(); if (o.mute) ac?.suspend?.(); else unlock(); if (!o.music || (timer && song !== o.song)) stopMusic(); }
 export function suspend() { ac?.suspend?.(); }
-function tone(f, t, d, v = 0.2, type = 'triangle', f2, out = master) {
+function tone(f, t, d, v = 0.2, type = 'triangle', f2, out = fxg) {
+  if (out === fxg && opts.fx) { type = opts.fx === 1 ? 'square' : 'sine'; v *= opts.fx === 1 ? 0.55 : 1.25; if (opts.fx === 2) d *= 1.4; }
   const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
   if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
@@ -32,22 +34,26 @@ const FX = {
   tap: t => tone(520, t, 0.06, 0.1),
 };
 export function sfx(n, v) { if (ac && opts.sound && FX[n] && ac.state === 'running') FX[n](ac.currentTime + 0.005, v); }
-// Melodi origjinale në ritëm 7/8
+// Tri melodi origjinale: [melodia, basi, hapa për masë, zgjatja e hapit, tingulli]
 const N = m => 440 * 2 ** ((m - 69) / 12), _ = 0;
-const LEAD = [69, _, 71, 72, _, 76, _, 74, _, 72, 71, _, 69, _, 68, _, 69, 71, _, 72, _, 71, _, _, 69, _, _, _, 72, _, 74, 76, _, 79, _, 77, _, 76, 74, _, 72, _, 71, _, 72, 74, _, 71, _, 69, _, _, 69, _, _, _];
-const BASS = [45, 45, 52, 50, 48, 50, 52, 45];
+const SONGS = [
+  [[69, _, 71, 72, _, 76, _, 74, _, 72, 71, _, 69, _, 68, _, 69, 71, _, 72, _, 71, _, _, 69, _, _, _, 72, _, 74, 76, _, 79, _, 77, _, 76, 74, _, 72, _, 71, _, 72, 74, _, 71, _, 69, _, _, 69, _, _, _], [45, 45, 52, 50, 48, 50, 52, 45], 7, 0.165, 'triangle', [3, 5]],
+  [[76, _, _, 72, _, _, 74, _, 71, _, _, _, 72, _, _, 69, _, _, 71, _, 67, _, _, _, 69, _, _, 72, _, _, 76, _, 74, _, _, _, 72, _, 71, _, _, _, 69, _, _, _, _, _], [45, 43, 41, 43, 45, 48, 40, 45], 6, 0.27, 'sine', [2, 4]],
+  [[72, _, 76, _, 79, 79, 76, _, 77, _, 74, _, 71, _, 74, _, 72, _, 76, _, 79, _, 84, _, 83, 81, 79, 77, 76, _, _, _, 81, _, 77, _, 72, 72, 77, _, 79, _, 76, _, 72, _, 76, _, 74, 76, 77, 74, 71, _, 74, _, 72, _, 67, _, 72, _, _, _], [48, 43, 48, 43, 53, 48, 43, 48], 8, 0.135, 'triangle', [2, 4, 6]],
+];
+let playing = 0;
 export function startMusic() {
-  if (!ac || !opts.music || timer) return;
-  next = ac.currentTime + 0.1; step = 0;
+  if (!ac || !opts.music || opts.mute || timer) return;
+  playing = opts.song; const [lead, bass, bar, len, wave, off] = SONGS[playing] || SONGS[0]; next = ac.currentTime + 0.1; step = 0;
   timer = setInterval(() => {
     if (ac.state !== 'running') { next = Math.max(next, ac.currentTime + 0.1); return; }
     if (next < ac.currentTime) next = ac.currentTime + 0.05;
     while (next < ac.currentTime + 0.35) {
-      const n = LEAD[step % LEAD.length], b = BASS[((step / 7) | 0) % BASS.length], k = step % 7;
-      if (n) tone(N(n), next, 0.24, 0.16, 'triangle', 0, mus);
-      if (k === 0) tone(N(b), next, 0.4, 0.3, 'sine', 0, mus);
-      if (k === 3 || k === 5) tone(N(b + 12), next, 0.16, 0.13, 'triangle', 0, mus);
-      next += 0.165; step++;
+      const n = lead[step % lead.length], b = bass[((step / bar) | 0) % bass.length], k = step % bar;
+      if (n) tone(N(n), next, len * 1.5, 0.16, wave, 0, mus);
+      if (k === 0) tone(N(b), next, len * 2.4, 0.3, 'sine', 0, mus);
+      if (off.includes(k)) tone(N(b + 12), next, len, 0.13, 'triangle', 0, mus);
+      next += len; step++;
     }
   }, 100);
 }

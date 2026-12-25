@@ -3,13 +3,13 @@
 import { ell, tri, catEye, flower, cheese } from './art.js';
 const T = Math.PI * 2, INK = '#1b2030';
 
-export const RUNNERS = ['mouse', 'water', 'rabbit', 'fish', 'sun', 'bee', 'snow'];
-export const CHASERS = ['cat', 'fire', 'fox', 'shark', 'moon', 'bear', 'storm'];
-export const PAIR_NEED = [0, 0, 0, 0, 10, 20, 30]; // yjet për çdo çift
+export const RUNNERS = ['mouse', 'water', 'rabbit', 'fish', 'sun', 'bee', 'snow', 'knight'];
+export const CHASERS = ['cat', 'fire', 'fox', 'shark', 'moon', 'bear', 'storm', 'dragon'];
+export const PAIR_NEED = [0, 0, 0, 0, 10, 20, 30, Infinity]; // yjet për çdo çift
 export const COLORS = [null, '#e8404f', '#f58a2c', '#58b84c', '#1fa99a', '#3f7be0', '#8a55d9', '#f07fb4', '#3d4152', '#eef0f5', '#f7b51e'];
 export const OPTIONS = { // emri i pjesës → [çelësi, yjet]
   col: COLORS.map((c, i) => [i, i === 10 ? 105 : 0]),
-  hat: [['none', 0], ['party', 0], ['bow', 0], ['straw', 18], ['plis', 32], ['bandana', 50], ['wizard', 62], ['crown', 75]],
+  hat: [['none', 0], ['party', 0], ['bow', 0], ['straw', 18], ['plis', 32], ['bandana', 50], ['wizard', 62], ['crown', 75], ['horns', Infinity]] /* Infinity = vetëm te dyqani */,
   face: [['none', 0], ['glasses', 0], ['shades', 5], ['moustache', 12], ['patch', 25]],
   neck: [['none', 0], ['bowtie', 0], ['scarf', 8], ['chain', 40]],
   trail: [['none', 0], ['spark', 0], ['bubble', 6], ['heart', 15], ['flame', 28], ['rainbow', 60]],
@@ -24,7 +24,7 @@ const dots = c => { for (const x of [-0.07, 0.07]) { ell(c, x, -0.235, 0.038, 0.
 const blush = (c, f = '#ff7f9a88') => { for (const x of [-0.135, 0.135]) ell(c, x, -0.165, 0.035, 0.024, f); };
 
 // ---------- Ata që ikin: [e errët, bazë, e çelët, theks]
-const RC = [['#46536f', '#8496b8', '#aebcd6', '#ff9fb2'], ['#1c5fb8', '#3f9df2', '#a5dcff', '#ffffff'], ['#a58d7c', '#f3e6da', '#ffffff', '#ffabc0'], ['#b8460f', '#ff8a2b', '#ffc078', '#ffffff'], ['#d97a06', '#ffc62e', '#ffe98a', '#ff9d2e'], ['#8a5a05', '#ffc72e', '#ffe58a', '#3a2a1c'], ['#3d86c4', '#9fdcff', '#eefaff', '#ffffff']];
+const RC = [['#46536f', '#8496b8', '#aebcd6', '#ff9fb2'], ['#1c5fb8', '#3f9df2', '#a5dcff', '#ffffff'], ['#a58d7c', '#f3e6da', '#ffffff', '#ffabc0'], ['#b8460f', '#ff8a2b', '#ffc078', '#ffffff'], ['#d97a06', '#ffc62e', '#ffe98a', '#ff9d2e'], ['#8a5a05', '#ffc72e', '#ffe58a', '#3a2a1c'], ['#3d86c4', '#9fdcff', '#eefaff', '#ffffff'], ['#5b6579', '#b9c4d6', '#eef3fa', '#d9263f']];
 const RD = [
   (c, [d, m, l, p], t, run, s) => { // miu
     const k = run ? 0.05 : 0.02; c.lineCap = 'round'; c.strokeStyle = p; c.lineWidth = 0.06; c.beginPath(); c.moveTo(0, 0.24); c.bezierCurveTo(0.18 * s, 0.36, -0.2 * s, 0.42, 0.12 * s, 0.56); c.stroke();
@@ -65,10 +65,17 @@ const RD = [
     c.save(); c.translate(0, -0.12); c.rotate(t * (run ? 1.6 : 0.4)); for (let i = 0; i < 6; i++) { c.rotate(T / 6); for (const [w, f] of [[0.1, d], [0.055, l]]) { line(c, [[0, -0.18], [0, -0.44]], w, f); line(c, [[-0.09, -0.42], [0, -0.33], [0.09, -0.42]], w, f); } } c.restore();
     ell(c, 0, -0.14, 0.225, 0.22, d); ell(c, 0, -0.14, 0.2, 0.195, m); ell(c, -0.04, -0.18, 0.13, 0.12, l + 'cc'); dots(c); blush(c); smile(c, -0.18, 0.045);
   },
+  (c, [d, m, l, p], t, run, s) => { // kalorësi
+    const k = run ? 0.05 : 0.02; for (const [x, y, q] of [[-0.18, -0.02, 1], [0.18, -0.02, -1], [-0.12, 0.3, -1], [0.12, 0.3, 1]]) ell(c, x, y + s * k * q, 0.07, 0.085, d);
+    c.fillStyle = '#8f1528'; c.beginPath(); c.moveTo(-0.17, 0); c.lineTo(0.17, 0); c.lineTo(0.25 + 0.03 * s, 0.46); c.quadraticCurveTo(0, 0.38, -0.25 + 0.03 * s, 0.46); c.fill(); ell(c, 0, 0.09, 0.2, 0.23, d); ell(c, 0, 0.08, 0.175, 0.205, m); tri(c, [[-0.05, 0], [0.05, 0], [0, 0.2]], '#ffc93c');
+    ell(c, 0.24, 0.07, 0.1, 0.13, '#7a5310'); ell(c, 0.24, 0.07, 0.08, 0.108, '#2f6fd0'); ell(c, 0.24, 0.07, 0.034, 0.045, '#ffc93c'); line(c, [[-0.25, 0.14], [-0.29, -0.34]], 0.055, d); line(c, [[-0.25, 0.1], [-0.29, -0.33]], 0.03, l); line(c, [[-0.32, 0.02], [-0.19, 0.01]], 0.045, '#c98a1a');
+    c.fillStyle = p; c.beginPath(); c.moveTo(0, -0.24); c.bezierCurveTo(0.12, -0.02, 0.1 * s, 0.1, 0.1 * s, 0.25); c.bezierCurveTo(-0.14, 0.12, -0.12, -0.05, 0, -0.24); c.fill();
+    ell(c, 0, -0.19, 0.195, 0.19, d); ell(c, 0, -0.19, 0.17, 0.165, m); ell(c, -0.05, -0.12, 0.07, 0.05, l); ell(c, 0, -0.245, 0.13, 0.085, '#f6cfa8'); line(c, [[-0.14, -0.18], [0.14, -0.18]], 0.03, d); dots(c);
+  },
 ];
 
 // ---------- Ndjekësit: ngjyrat për tri llojet S, C, A
-const CC = [{ S: ['#f09a3e', '#c96f1c'], C: ['#59606f', '#353b48'], A: ['#f4efe6', '#b9ada0'] }, { S: ['#ff8a1f', '#e0401a'], C: ['#ee3322', '#8f1212'], A: ['#5ab8ff', '#2456d6'] }, { S: ['#ef7d32', '#b04d14'], C: ['#9a3a26', '#5c1d14'], A: ['#eef3fa', '#9db0c6'] }, { S: ['#7f9bb8', '#4d6783'], C: ['#48566e', '#28324a'], A: ['#d8e6f0', '#8ea9bd'] }, { S: ['#f3e7b0', '#c3ab62'], C: ['#b8434a', '#6d1d2b'], A: ['#cfd9f7', '#8490c4'] }, { S: ['#a86f42', '#6b4022'], C: ['#4d3a33', '#2b1e1a'], A: ['#f1ece2', '#b5a998'] }, { S: ['#9aa6c0', '#626e8c'], C: ['#555d7a', '#2f3550'], A: ['#d9def0', '#9099bd'] }];
+const CC = [{ S: ['#f09a3e', '#c96f1c'], C: ['#59606f', '#353b48'], A: ['#f4efe6', '#b9ada0'] }, { S: ['#ff8a1f', '#e0401a'], C: ['#ee3322', '#8f1212'], A: ['#5ab8ff', '#2456d6'] }, { S: ['#ef7d32', '#b04d14'], C: ['#9a3a26', '#5c1d14'], A: ['#eef3fa', '#9db0c6'] }, { S: ['#7f9bb8', '#4d6783'], C: ['#48566e', '#28324a'], A: ['#d8e6f0', '#8ea9bd'] }, { S: ['#f3e7b0', '#c3ab62'], C: ['#b8434a', '#6d1d2b'], A: ['#cfd9f7', '#8490c4'] }, { S: ['#a86f42', '#6b4022'], C: ['#4d3a33', '#2b1e1a'], A: ['#f1ece2', '#b5a998'] }, { S: ['#9aa6c0', '#626e8c'], C: ['#555d7a', '#2f3550'], A: ['#d9def0', '#9099bd'] }, { S: ['#5fb63f', '#2f7a2a'], C: ['#c43a35', '#6d1620'], A: ['#7f6fe0', '#44309c'] }];
 const paws = (c, a, s, k) => { for (const [x, y, q] of [[-0.24, -0.08, 1], [0.24, -0.08, -1], [-0.24, 0.26, -1], [0.24, 0.26, 1]]) ell(c, x, y + s * 0.05 * q * k, 0.09, 0.11, a); };
 const CD = [
   (c, a, b, t, s, k) => { // macja
@@ -102,6 +109,13 @@ const CD = [
     const on = Math.sin(t * 11) > -0.3; for (const [x, z] of [[-0.14, 0.85], [0.12, 1]]) { c.save(); c.translate(x, 0.16); c.scale(z, z); tri(c, [[-0.03, 0], [0.1, 0], [0.04, 0.17], [0.12, 0.17], [-0.06, 0.46], [-0.01, 0.24], [-0.09, 0.24]], on ? '#ffd52e' : '#fff6b8'); c.restore(); }
     const P = [[-0.24, 0.02, 0.18], [0.24, 0.02, 0.18], [0, 0.07, 0.2], [-0.17, -0.2, 0.21], [0.17, -0.2, 0.21], [0, -0.3, 0.2]]; for (const [x, y, r] of P) ell(c, x, y, r + 0.03, r + 0.03, b); for (const [x, y, r] of P) ell(c, x, y, r, r, a); ell(c, -0.1, -0.36, 0.11, 0.06, '#ffffff55'); c.strokeStyle = INK; c.lineWidth = 0.025; c.beginPath(); c.arc(0, -0.02, 0.07, Math.PI + 0.35, T - 0.35); c.stroke();
   },
+  (c, a, b, t, s, k) => { // dragoi
+    const f = Math.sin(t * 7) * 0.12 * k; for (const q of [-1, 1]) { c.save(); c.translate(q * 0.18, 0.02); c.rotate(q * f); c.fillStyle = b; c.beginPath(); c.moveTo(0, -0.08); c.lineTo(q * 0.42, -0.2); c.quadraticCurveTo(q * 0.36, 0, q * 0.45, 0.13); c.quadraticCurveTo(q * 0.3, 0.1, q * 0.27, 0.27); c.quadraticCurveTo(q * 0.12, 0.14, 0, 0.2); c.fill(); line(c, [[0, 0], [q * 0.36, -0.13]], 0.025, a); line(c, [[0, 0.04], [q * 0.36, 0.09]], 0.025, a); c.restore(); }
+    c.strokeStyle = b; c.lineCap = 'round'; c.lineWidth = 0.13; c.beginPath(); c.moveTo(0, 0.3); c.quadraticCurveTo(0.2 * s, 0.45, 0.14 * s, 0.56); c.stroke(); tri(c, [[0.14 * s - 0.1, 0.54], [0.14 * s + 0.1, 0.54], [0.14 * s, 0.7]], '#ffb21e'); paws(c, a, s, k);
+    ell(c, 0, 0.1, 0.25, 0.33, b); ell(c, 0, 0.09, 0.225, 0.305, a); for (const y of [0.02, 0.15, 0.28]) tri(c, [[-0.055, y + 0.05], [0.055, y + 0.05], [0, y + 0.13]], '#ffb21e');
+    for (const q of [-1, 1]) { c.strokeStyle = '#fff0c9'; c.lineWidth = 0.075; c.beginPath(); c.moveTo(q * 0.19, -0.08); c.quadraticCurveTo(q * 0.36, -0.06, q * 0.33, 0.12); c.stroke(); }
+    ell(c, 0, -0.2, 0.275, 0.23, b); ell(c, 0, -0.39, 0.155, 0.125, b); ell(c, 0, -0.205, 0.25, 0.205, a); ell(c, 0, -0.385, 0.13, 0.1, a); for (const q of [-1, 1]) { ell(c, q * 0.055, -0.44, 0.022, 0.018, INK); tri(c, [[q * 0.12, -0.42], [q * 0.16, -0.36], [q * 0.13, -0.5]], '#fff'); }
+  },
 ];
 
 // ---------- Aksesorët (në përmasat e kokës së miut)
@@ -126,6 +140,7 @@ function wear(c, L, s, big, up) {
   if (h === 'plis') { ell(c, 0, -0.08, 0.165, 0.145, '#b8b3a6'); ell(c, 0, -0.095, 0.152, 0.13, '#fffdf5'); c.strokeStyle = '#ddd7c8'; c.lineWidth = 0.014; c.beginPath(); c.arc(0, -0.095, 0.1, 0.3, 2.8); c.stroke(); }
   if (h === 'bandana') { tri(c, [[-0.02, 0.02], [0.13, 0.16 + s * 0.02], [0.15, 0.03]], '#1a2a57'); ell(c, 0, -0.1, 0.17, 0.12, '#1a2a57'); ell(c, 0, -0.11, 0.155, 0.105, '#2f56b5'); for (const [x, y] of [[-0.09, -0.12], [0, -0.16], [0.09, -0.12], [-0.04, -0.07], [0.05, -0.07]]) ell(c, x, y, 0.016, 0.016, '#fff'); }
   if (h === 'wizard') { ell(c, 0, -0.1, 0.24, 0.13, '#2a1766'); ell(c, 0, -0.11, 0.22, 0.11, '#4a2fa8'); tri(c, [[-0.13, -0.1], [0.13, -0.1], [0.06 + s * 0.015, 0.24]], '#3a2390'); for (const [x, y] of [[-0.04, -0.05], [0.05, 0], [0.04, 0.1]]) ell(c, x, y, 0.017, 0.017, '#ffe14d'); }
+  if (h === 'horns') { for (const q of [-1, 1]) for (const [w, f] of [[0.085, '#a08a62'], [0.055, '#fff3d6']]) { c.strokeStyle = f; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(q * 0.12, -0.08); c.quadraticCurveTo(q * 0.29, -0.09, q * 0.27, 0.12); c.stroke(); } ell(c, 0, -0.09, 0.165, 0.12, '#5a3417'); ell(c, 0, -0.1, 0.145, 0.1, '#a8672f'); line(c, [[-0.13, -0.1], [0.13, -0.1]], 0.035, '#ffc93c'); }
   if (h === 'crown') { c.fillStyle = '#ffc93c'; c.strokeStyle = '#a86c06'; c.lineWidth = 0.022; c.lineJoin = 'round'; c.beginPath(); for (let i = 0; i < 14; i++) { const r = i % 2 ? 0.115 : 0.175, a = i * Math.PI / 7; c.lineTo(Math.cos(a) * r, -0.1 + Math.sin(a) * r * 0.85); } c.closePath(); c.fill(); c.stroke(); ell(c, 0, -0.1, 0.075, 0.062, '#c4243d'); }
   c.restore();
 }
@@ -139,7 +154,7 @@ export function cat(c, type, t = 0, mood = 'walk', L = PLAIN.c) {
   const o = COLORS[L.col]; let [a, b] = CC[L.sp][type];
   if (o) { a = type === 'S' ? o : mix(o, type === 'C' ? '#17142a' : '#ffffff', type === 'C' ? 0.45 : 0.62); b = mix(a, '#14101f', 0.42); }
   const s = Math.sin(t * (mood === 'hunt' ? 14 : 8)); CD[L.sp](c, a, b, t, s, mood === 'drink' ? 0 : 1);
-  if (L.sp === 0 || L.sp === 2 || L.sp === 5) { const f = type === 'S' ? '#1f8f83' : type === 'C' ? '#e02b3c' : '#7a3fc4'; c.strokeStyle = f; c.lineWidth = 0.06; c.beginPath(); c.arc(0, -0.16, 0.24, 0.5, Math.PI - 0.5); c.stroke(); ell(c, 0, 0.09, 0.045, 0.045, '#ffc93c'); }
+  if ([0, 2, 5].includes(L.sp)) { const f = type === 'S' ? '#1f8f83' : type === 'C' ? '#e02b3c' : '#7a3fc4'; c.strokeStyle = f; c.lineWidth = 0.06; c.beginPath(); c.arc(0, -0.16, 0.24, 0.5, Math.PI - 0.5); c.stroke(); ell(c, 0, 0.09, 0.045, 0.045, '#ffc93c'); }
   if (type === 'A') { ell(c, 0.12, -0.24, 0.095, 0.105, L.sp === 0 ? '#d98a3a' : b + '99'); }
   for (const x of [-0.11, 0.11]) {
     if (mood === 'drink') { c.strokeStyle = INK; c.lineWidth = 0.032; c.lineCap = 'round'; c.beginPath(); c.arc(x, -0.25, 0.05, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); continue; }
@@ -158,11 +173,12 @@ const ITEMS = [cheese,
   c => { tri(c, [[0, -0.33], [0.27, -0.03], [0, 0.32], [-0.27, -0.03]], '#c45a00'); tri(c, [[0, -0.27], [0.22, -0.03], [0, 0.26], [-0.22, -0.03]], '#ffb21e'); tri(c, [[0, -0.27], [0.09, -0.03], [0, 0.26], [-0.09, -0.03]], '#ffe98a'); },
   c => { line(c, [[0, 0.05], [0.04, 0.35]], 0.05, '#3f9a3c'); ell(c, 0.12, 0.24, 0.09, 0.045, '#57b94c', -0.5); flower(c, 0, -0.06, 0.16, '#e0509a'); flower(c, 0, -0.06, 0.13, '#ff8fc4'); },
   c => { for (const [x, y, z] of [[-0.14, 0.06, 0.75], [0.15, 0.08, 0.7], [0, 0, 1]]) { tri(c, [[x, y - 0.33 * z], [x + 0.13 * z, y - 0.12 * z], [x + 0.1 * z, y + 0.25 * z], [x - 0.1 * z, y + 0.25 * z], [x - 0.13 * z, y - 0.12 * z]], '#2f7fc4'); tri(c, [[x, y - 0.27 * z], [x + 0.095 * z, y - 0.1 * z], [x + 0.07 * z, y + 0.21 * z], [x - 0.07 * z, y + 0.21 * z], [x - 0.095 * z, y - 0.1 * z]], '#8fdcff'); line(c, [[x - 0.03 * z, y - 0.12 * z], [x - 0.02 * z, y + 0.14 * z]], 0.03, '#ffffffcc'); } },
+  c => { ell(c, 0, 0.25, 0.32, 0.07, '#00000022'); c.fillStyle = '#6b3d13'; c.beginPath(); c.roundRect(-0.31, -0.08, 0.62, 0.34, 0.05); c.fill(); c.beginPath(); c.arc(0, -0.05, 0.31, Math.PI, 0); c.fill(); c.fillStyle = '#b8742a'; c.beginPath(); c.roundRect(-0.26, 0, 0.52, 0.21, 0.03); c.fill(); c.beginPath(); c.arc(0, -0.07, 0.255, Math.PI, 0); c.fill(); for (const [x, y] of [[-0.14, -0.07], [0, -0.1], [0.14, -0.07]]) { ell(c, x, y, 0.085, 0.07, '#c98a0c'); ell(c, x, y - 0.012, 0.07, 0.055, '#ffd54a'); } c.fillStyle = '#ffd54a'; c.fillRect(-0.05, 0, 0.1, 0.12); ell(c, 0, 0.06, 0.02, 0.028, '#6b3d13'); },
 ];
 export const item = (c, sp = 0) => ITEMS[sp](c);
-export const ITEM_COLOR = ['#ffd84d', '#6cc3ff', '#ff9a3c', '#fbd3e6', '#ffc83c', '#ff8fc4', '#a5e4ff'];
+export const ITEM_COLOR = ['#ffd84d', '#6cc3ff', '#ff9a3c', '#fbd3e6', '#ffc83c', '#ff8fc4', '#a5e4ff', '#ffd54a'];
 // Grimcat që lë pas secili: [ngjyrat, sa shpesh, forma]
-export const AURA_C = [null, [['#ff7a1f', '#ffd23e'], 0.5], null, [['#d8f1ff', '#9fd4ef'], 0.2], [['#ffe98a', '#fff'], 0.15], null, [['#ffe14d', '#fff'], 0.25]];
-export const AURA_R = [null, [['#7fc8ff', '#c9ebff'], 0.3], null, [['#d8f1ff'], 0.12], [['#ffd84d'], 0.2], null, [['#fff', '#c9f0ff'], 0.25]];
+export const AURA_C = [null, [['#ff7a1f', '#ffd23e'], 0.5], null, [['#d8f1ff', '#9fd4ef'], 0.2], [['#ffe98a', '#fff'], 0.15], null, [['#ffe14d', '#fff'], 0.25], [['#ff7a1f', '#ffd23e', '#8a8a8a'], 0.35]];
+export const AURA_R = [null, [['#7fc8ff', '#c9ebff'], 0.3], null, [['#d8f1ff'], 0.12], [['#ffd84d'], 0.2], null, [['#fff', '#c9f0ff'], 0.25], [['#ffe98a', '#fff'], 0.15]];
 export const TRAILS = { spark: ['#ffe14d', '#fff', '#ffb23e'], bubble: ['#bfe8ff', '#eaf8ff'], heart: ['#ff5a8a', '#ff9ec0'], flame: ['#ff5a1f', '#ffb21e', '#ffe45c'], rainbow: ['#ff4d5e', '#ff9d2e', '#ffe14d', '#4fd06a', '#4fa3ff', '#a562f0'] };
 export function heart(c, x, y, r) { c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.8, y - r * 0.2, x - r * 0.8, y - r * 1.4, x, y - r * 0.45); c.bezierCurveTo(x + r * 0.8, y - r * 1.4, x + r * 1.8, y - r * 0.2, x, y + r); c.fill(); }
