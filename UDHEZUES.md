@@ -110,7 +110,7 @@ Janë gati me **reklama prove**, që nuk paguajnë. Provoji të gjitha pa telefo
 
 | Ku | Çfarë |
 |---|---|
-| Të kapën | Reklamë me shpërblim: +1 jetë, një herë për lojë (jo te Sfida e ditës) |
+| Humbe të gjitha jetët | Pas çdo humbjeje, reklamë me zgjedhje: +1 jetë ose +15 sekonda pa u kapur (`EXTRA` te `web/src/main.js`). Jo te Sfida e ditës, që renditja të jetë e barabartë |
 | Fitove nivelin | Reklamë me shpërblim: pikë x2 |
 | Fuqia e ditës | Falas +1; me reklamë +2. Çdo ditë një fuqi tjetër |
 | Sfida e ditës | Pas fitores së parë: reklamë për ta dyfishuar shpërblimin |

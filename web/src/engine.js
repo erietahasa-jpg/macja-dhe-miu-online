@@ -75,7 +75,9 @@ export class Game {
   }
   wet(e) { const p = this.pos(e); return this.water.size && this.water.has(Math.round(p.y) * this.w + Math.round(p.x)) ? 0.6 : 1; }
   steer(d) { this.mouse.want = d; }
-  revive() { this.lives = 1; this.reset(); }
+  revive() { this.lives = 1; this.rush = 0; this.reset(); }
+  // Sekonda shtesë: askush nuk të kap, por duhet të mbarosh para se të mbarojë koha
+  extra(sec) { this.lives = 0; this.reset(); this.rush = sec; }
 
   // Largësia në hapa nga (tx,ty) te çdo qelizë
   dist(tx, ty) {
@@ -186,6 +188,7 @@ export class Game {
     this.boost = Math.max(0, this.boost - dt);
     this.freeze = Math.max(0, this.freeze - dt);
     this.hidden = Math.max(0, this.hidden - dt); this.magnet = Math.max(0, this.magnet - dt); this.slow = Math.max(0, this.slow - dt);
+    if (this.rush > 0) { this.rush -= dt; this.hidden = Math.max(this.hidden, 0.1); if (this.rush <= 0) { this.rush = 0; this.state = 'lost'; this.events.push('lost'); return; } }
     this.moveMouse(dt);
     if (this.magnet > 0 && this.state === 'play') { const p = this.pos(this.mouse); for (const [i, k] of [...this.items]) if (k === 'o' && Math.hypot(i % this.w - p.x, ((i / this.w) | 0) - p.y) < 2.6) this.take(i); }
     if (this.state !== 'play') return;

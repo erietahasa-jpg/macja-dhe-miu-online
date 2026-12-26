@@ -210,7 +210,7 @@ let onBack = null;
 function open(parts, buttons, back) {
   const c = el('div', 'card'), body = el('div', 'cb'), acts = el('div', 'ca'); body.append(...parts); c.append(body); if (buttons.length) c.append(acts);
   buttons.forEach(([t, f, cls], i) => { const b = el('button', 'btn ' + (cls || (i ? 'alt' : '')), t); if (cls === 'ad') b.insertAdjacentHTML('afterbegin', svg('M4 5h16v14H4zM10 9v6l5-3z')); b.onclick = () => { snd.sfx('tap'); f(b); }; acts.append(b); });
-  $('#dlg').replaceChildren(c); $('#dlg').classList.add('on'); onBack = back || buttons[0]?.[1] || null; c.querySelector('button')?.focus({ preventScroll: true });
+  $('#dlg').replaceChildren(c); $('#dlg').classList.add('on'); onBack = back || buttons[0]?.[1] || null; (acts.querySelector('button:not(.ad)') || c.querySelector('button'))?.focus({ preventScroll: true });
 }
 function close() { $('#dlg').classList.remove('on'); $('#dlg').replaceChildren(); onBack = null; }
 function pause() {
@@ -310,12 +310,22 @@ function hudNet(S, mine) {
 const online = setup({ photo, mine, toast,  $, el, icon, L, open, close, show, save, snd, buzz, native, confetti, begin: beginNet, hud: hudNet, done: (win, pts) => { if (win) save.p.wins++; track.gain(pts * 3 + (win ? 60 : 10)); after(); career.push(); }, game: () => game, end: () => { game = null; $('#hL').dataset.k = ''; },
   emote: (n, f) => { if (!game?.net) return; const e = n === game.runN ? game.mouse : game.cats.find(c => c.n === n); if (e) { const p = game.pos(e); say(p.x, p.y - 0.4, f, '#fff', 1.3, 1.8); } } });
 const adBtn = (t, f) => (ads.ADS ? [[t, f, 'ad']] : []), go = ads.ADS ? 'cont' : '';
-const lifeBtns = () => (revived ? [] : [...(save.spare > 0 && shop.SHOP ? [[L('useSpare', save.spare), () => { save.spare--; store(); backToLife(); }, 'spare']] : []), ...adBtn(L('adLife'), revive)]);
-function backToLife() { revived = true; game.revive(); hud(); resume(); }
-async function revive() { const g = game; if (await watch() && game === g) backToLife(); }
+const EXTRA = 15; // sekondat shtesë pas reklamës
+const lifeBtns = () => (revived ? [] : [...(save.spare > 0 && shop.SHOP ? [[L('useSpare', save.spare), () => { save.spare--; store(); backToLife(); }, 'spare']] : [])]);
+// Pas çdo humbjeje: një reklamë me zgjedhje, +1 jetë ose sekonda shtesë pa u kapur
+function adOffer() {
+  if (!ads.ADS || revived) return [];
+  const box = el('div', 'again'), row = el('div', 'tiles'), g = game; box.append(el('strong', '', L('ofTitle')), row);
+  for (const [t, tip, draw, go2] of [[L('ofLife'), L('ofLifeTip'), c => me(c), backToLife], [L('ofSec', EXTRA), L('ofSecTip'), clock, () => { revived = false; g.extra(EXTRA); hud(); resume(); }]]) {
+    const b = el('button', 'tile ad'); b.append(icon(54, draw), el('strong', '', t), el('small', '', tip)); b.insertAdjacentHTML('beforeend', svg('M4 5h16v14H4zM10 9v6l5-3z')); b.onclick = async () => { snd.sfx('tap'); if (await watch() && game === g) go2(); }; row.append(b);
+  }
+  return [box];
+}
+const clock = c => { art.ell(c, 0, 0.02, 0.4, 0.4, '#20193f'); art.ell(c, 0, 0.02, 0.33, 0.33, '#fff'); c.strokeStyle = '#ee3d55'; c.lineWidth = 0.08; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -0.18); c.lineTo(0, 0.02); c.lineTo(0.15, 0.1); c.stroke(); c.fillStyle = '#20193f'; c.fillRect(-0.07, -0.48, 0.14, 0.1); };
+function backToLife() { revived = false; game.revive(); hud(); resume(); }
 function finish() {
   const g = game; if (!g) return;
-  if (ads.ADS && g.state === 'lost' && !revived && (endless || mode?.kind === 'cup')) { open([el('h2', '', L('lost')), icon(120, c => face(c, 'S'))], [[L('resume'), () => { revived = true; close(); finish(); }, 'cont'], ...lifeBtns()], () => { revived = true; close(); finish(); }); return; }
+  if (ads.ADS && g.state === 'lost' && !revived && (endless || mode?.kind === 'cup')) { open([el('h2', '', L('lost')), icon(96, c => face(c, 'S')), ...adOffer()], [[L('done2'), () => { revived = true; close(); finish(); }, 'cont'], ...lifeBtns()], () => { revived = true; close(); finish(); }); return; }
    if (g.state === 'won' && g.lives >= 3 && !endless) track.count('clean');
   if (mode) { career.finish(g, mode); return; }
   if (endless) {
@@ -329,7 +339,7 @@ function finish() {
     const st = el('div', 'stars'), ul = el('ul', 'goals'); for (let k = 0; k < 3; k++) { const x = icon(k === 1 ? 92 : 70, c => art.star(c, k < s)); if (k < s) { x.style.animation = `starin .45s ${0.25 + k * 0.28}s cubic-bezier(.2,1.8,.4,1) backwards`; setTimeout(() => snd.sfx('star', k), 260 + k * 280); } st.append(x); }
     for (const [ok, t] of [[true, L('s1')], [g.lives >= 3, L('s2')], [g.time <= g.level.par, L('s3', g.level.par)]]) { const li = el('li', ok ? '' : 'no'); li.append(icon(20, c => art.star(c, ok)), t); ul.append(li); }
     open([el('h2', '', last ? L('finished') : L('won')), st, ul, el('p', '', L('time', g.time.toFixed(1))), xpTag(xp), ...(prize ? [prizeTag(prize, 1)] : []), ...fresh.slice(0, 2).map(newFit)], [...(last ? [] : [[L('next'), () => start(lvl + 1), go]]), ...adBtn(L('adDouble'), async b => { if (b.done) return; b.done = true; if (await watch()) { track.gain(xp); track.check(); store(); $('.gain')?.replaceWith(xpTag(xp * 2)); b.remove(); } else b.done = false; }), [L('again'), () => start(lvl)], [L('quit'), () => show('levels')]], () => show('levels')); confetti();
-  } else { after(); open([el('h2', '', L('lost')), icon(130, c => face(c, 'S')), el('p', '', `${TEXT[save.set.lang].items[save.look.r.sp]}: ${g.got}/${g.total}`)], [[L('again'), () => start(lvl), go], ...lifeBtns(), [L('quit'), () => show('levels')]], () => show('levels')); }
+  } else { after(); open([el('h2', '', L('lost')), icon(ads.ADS ? 96 : 130, c => face(c, 'S')), el('p', '', `${TEXT[save.set.lang].items[save.look.r.sp]}: ${g.got}/${g.total}`), ...adOffer()], [[L('again'), () => start(lvl), go], ...lifeBtns(), [L('quit'), () => show('levels')]], () => show('levels')); }
 }
 
 // ---- Vizatimi
@@ -377,6 +387,7 @@ function draw(t, dt) {
   const cats = () => g.cats.forEach(c => { const p = g.pos(c), mood = g.freeze > 0 ? 'drink' : c.alert > 0 ? 'hunt' : 'walk'; at(p.x, p.y, k => g.net ? art.cat(k, 'S', t + c.t, mood, c.look) : foe(k, c.type, t + c.t, mood), 1.12, turn(c, dt)); });
   if (g.freeze > 0) cats();
   at(m.x, m.y, c => { if (g.state === 'won') c.globalAlpha = 0.35; if (g.hidden > 0) c.globalAlpha = 0.45 + 0.15 * Math.sin(t * 10); g.net ? art.mouse(c, t, run, g.runLook) : me(c, t, run); }, 1.2, turn(g.mouse, dt));
+  if (g.rush > 0) { const n = String(Math.ceil(g.rush)), low = g.rush < 5; cx.font = `800 ${low ? 0.95 : 0.8}px Baloo, sans-serif`; cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.lineWidth = 0.2; cx.strokeStyle = '#20193f'; cx.fillStyle = low ? '#ff5a6e' : '#ffc93c'; const x = m.x + 0.5, y = m.y < 1 ? m.y + 1.7 : m.y - 0.12; cx.strokeText(n, x, y); cx.fillText(n, x, y); }
   if (g.shield) { cx.fillStyle = '#7fd6ff33'; cx.strokeStyle = '#bfeaff'; cx.lineWidth = 0.06; cx.beginPath(); cx.arc(m.x + 0.5, m.y + 0.5, 0.58 + 0.03 * Math.sin(t * 5), 0, 7); cx.fill(); cx.stroke(); }
   if (g.magnet > 0) for (let i = 0; i < 3; i++) { const z = (t * 0.9 + i / 3) % 1; cx.strokeStyle = `rgba(238,61,85,${0.75 * z})`; cx.lineWidth = 0.07; cx.beginPath(); cx.arc(m.x + 0.5, m.y + 0.5, 0.4 + 2.2 * (1 - z), 0, 7); cx.stroke(); }
   if (g.freeze <= 0) cats();
@@ -401,7 +412,7 @@ function draw(t, dt) {
   const dz = g.net && !g.iRun || g.freeze > 0 || g.hidden > 0 || g.state !== 'play' ? 9 : Math.min(9, ...g.cats.map(c => { const p = g.pos(c); return Math.hypot(p.x - m.x, p.y - m.y); }));
   $('#dng').style.opacity = dz < 3.2 ? ((3.2 - dz) / 2.4 * (0.75 + 0.25 * Math.sin(t * 9))).toFixed(2) : 0;
   if (dz < 1.35) close1 = true; else if (dz > 2.6 && close1) { close1 = false; if (g.state === 'play') { say(m.x, m.y, L('near'), '#8ff0d5', 0.8); snd.sfx('near'); } }
-  const pw = $('.pw'), T5 = [[g.boost, '#ff7a3c', 6], [g.freeze, '#fff', 5], [g.hidden, '#a58bff', 6], [g.magnet, '#ff5a6e', 8], [g.slow, '#3fd0bd', 8]].filter(a => a[0] > 0).sort((a, b) => b[0] - a[0])[0], v = T5 ? T5[0] : 0; pw.style.display = v > 0 ? 'block' : 'none'; if (v > 0) { pw.firstChild.style.width = Math.min(100, v / T5[2] * 100) + '%'; pw.firstChild.style.background = T5[1]; }
+  const pw = $('.pw'), T5 = [[g.rush, '#ffc93c', EXTRA], [g.boost, '#ff7a3c', 6], [g.freeze, '#fff', 5], [g.hidden, '#a58bff', 6], [g.magnet, '#ff5a6e', 8], [g.slow, '#3fd0bd', 8]].filter(a => a[0] > 0).sort((a, b) => b[0] - a[0])[0], v = T5 ? T5[0] : 0; pw.style.display = v > 0 ? 'block' : 'none'; if (v > 0) { pw.firstChild.style.width = Math.min(100, v / T5[2] * 100) + '%'; pw.firstChild.style.background = T5[1]; }
   const ready = g.state === 'ready' && !paused && !waiting; if ($('#say').classList.contains('on') !== ready) { $('#say').textContent = ready ? L('ready') : ''; $('#say').classList.toggle('on', ready); }
 }
 let notes = [], close1 = false, combo = 0, comboT = -9;

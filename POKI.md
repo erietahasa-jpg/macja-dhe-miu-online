@@ -20,3 +20,9 @@ Skedari për ngarkim: `almost-caught-poki.zip`. Për ta ndërtuar vetë: `cd web
 
 **Controls:** arrow keys or WASD. On mobile, swipe. Esc pauses the game.
 **Tags:** maze, cat, mouse, animal, arcade, skill, chase
+
+## Përgjigjet për formularin (developers.poki.com/guide/share)
+- **Game title:** Almost Caught
+- **Build link:** https://claude.ai/artifact/SFxDD6PAmLYfG6LoHM644T (Playable browser build)
+- **Screenshots:** `dyqanet/poki/screenshot-1-garden.png`, `screenshot-2-beach.png`, `screenshot-3-space.png`
+- **Engine:** AI/Claude/ChatGPT. Poki pyet për mjetet AI dhe mund të kërkojë të shohë si u krijua loja: ruaje këtë bisedë.
