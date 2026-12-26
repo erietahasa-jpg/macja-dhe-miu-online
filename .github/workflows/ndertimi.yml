@@ -37,6 +37,31 @@ jobs:
           path: |
             web/android/app/build/outputs/apk/debug/*.apk
             web/android/app/build/outputs/bundle/release/*.aab
+  prove-android:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: android, path: apk }
+      - name: Lejo KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Telefoni virtual
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install "$(find apk -name '*.apk' | head -1)"
+            node web/scripts/android-smoke.mjs
   ios:
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26
