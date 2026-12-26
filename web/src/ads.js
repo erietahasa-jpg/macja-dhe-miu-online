@@ -11,21 +11,23 @@ export function rules(o) { free = o.free; levels = o.levels; }
 // ---------- AdMob (Android)
 const AdMob = ANDROID ? registerPlugin('AdMob') : null; let full = false, rew = null;
 const opt = id => ({ adId: id, isTesting: ADMOB.testing });
-const loadFull = () => AdMob.prepareInterstitial(opt(ADMOB.interstitial)).then(() => { full = true; }, () => { full = false; });
-const loadReward = () => (rew ||= AdMob.prepareRewardVideoAd(opt(ADMOB.rewarded)).then(() => true, () => { rew = null; return false; }));
+const note = (w, e) => console.info('reklama:', w, e?.message || e || ''); // shihet te Logcat
+const loadFull = () => AdMob.prepareInterstitial(opt(ADMOB.interstitial)).then(() => { full = true; }, e => { full = false; note('mes niveleve nuk u ngarkua', e); });
+const loadReward = () => (rew ||= AdMob.prepareRewardVideoAd(opt(ADMOB.rewarded)).then(() => { note('me shpërblim gati'); return true; }, e => { rew = null; note('me shpërblim nuk u ngarkua', e); return false; }));
 // Pret derisa reklama të mbyllet vërtet, jo vetëm derisa të fillojë
 async function native(call, ended, got) {
   const hs = []; let won = false, end; const done = new Promise(r => { end = r; });
   for (const e of ended) hs.push(await AdMob.addListener(e, () => end()));
   if (got) hs.push(await AdMob.addListener(got, () => { won = true; }));
-  call().catch(() => { /* mbyllur para kohe: ngjarja e mbylljes vjen veç */ }); await done; await new Promise(r => setTimeout(r, 60)); hs.forEach(h => h.remove()); return won;
+  call().catch(e => { note('shfaqja', e); /* mbyllur para kohe: ngjarja e mbylljes vjen veç */ }); await done; await new Promise(r => setTimeout(r, 60)); hs.forEach(h => h.remove()); return won;
 }
-async function startAdMob() {
+let starting = null; const startAdMob = () => (starting ||= boot().finally(() => { if (!ok) starting = null; })); // nëse dështon (p.sh. pa internet), provohet sërish kur lojtari kërkon reklamë
+async function boot() {
   try {
     let c = await AdMob.requestConsentInfo(); if (c.status === 'REQUIRED' && c.isConsentFormAvailable) c = await AdMob.showConsentForm();
-    privacy = c.privacyOptionsRequirementStatus === 'REQUIRED'; if (!c.canRequestAds) return;
+    privacy = c.privacyOptionsRequirementStatus === 'REQUIRED'; note('pëlqimi', `${c.status}, lejohet: ${c.canRequestAds}`); if (!c.canRequestAds) return;
     await AdMob.initialize({ initializeForTesting: ADMOB.testing, maxAdContentRating: 'Teen' }); ok = true; loadReward(); if (!free()) loadFull();
-  } catch { /* pa internet: loja vazhdon pa reklama */ }
+  } catch (e) { note('nisja', e); /* pa internet: loja vazhdon pa reklama */ }
 }
 export const privacyForm = () => AdMob?.showPrivacyOptionsForm().catch(() => {});
 // ---------- Reklama e shtirur për provë
@@ -39,11 +41,12 @@ export async function init() { if (DEMO) { ok = true; return; } if (ANDROID) { s
 export function loaded() { if (POKI && ok) sdk().gameLoadingFinished(); }
 export function gameplay(on) { if (!POKI || !ok || busy || on === playing) return; playing = on; if (on) sdk().gameplayStart(); else sdk().gameplayStop(); }
 async function show(reward) {
+  if (ANDROID && !ok && reward && !busy) { await Promise.race([startAdMob(), new Promise(q => setTimeout(q, 10000))]); if (!ok) return null; }
   if (!ok || busy) return false; gameplay(false); busy = true; document.body.classList.add('adon'); let r = false;
   try {
     if (POKI) r = await sdk()[reward ? 'rewardedBreak' : 'commercialBreak'](() => snd.mute(true));
     else if (DEMO) { snd.mute(true); r = await fake(reward); }
-    else if (reward) { if (await Promise.race([loadReward(), new Promise(q => setTimeout(q, 8000, false))])) { snd.mute(true); r = await native(() => AdMob.showRewardVideoAd(), ['onRewardedVideoAdDismissed', 'onRewardedVideoAdFailedToShow'], 'onRewardedVideoAdReward'); rew = null; loadReward(); } else r = null; }
+    else if (reward) { if (await Promise.race([loadReward(), new Promise(q => setTimeout(q, 15000, false))])) { snd.mute(true); r = await native(() => AdMob.showRewardVideoAd(), ['onRewardedVideoAdDismissed', 'onRewardedVideoAdFailedToShow'], 'onRewardedVideoAdReward'); rew = null; loadReward(); } else r = null; }
     else { snd.mute(true); full = false; await native(() => AdMob.showInterstitial(), ['interstitialAdDismissed', 'interstitialAdFailedToShow']); loadFull(); }
   } catch { /* pa reklamë */ }
   snd.mute(false); document.body.classList.remove('adon'); busy = false; if (!POKI) lastFull = Date.now(); return r;
