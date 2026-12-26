@@ -34,9 +34,9 @@ const API = {
   },
   '/forget'(b, id) { if (scores.delete(id)) dirty = true; return { ok: 1 }; },
 };
-// Vetë loja: hapet në adresën e serverit. Jepen vetëm këta tre skedarë.
+// Vetë loja: hapet në adresën e serverit. Jepen vetëm këta skedarë.
 const PUB = new URL('./public/', import.meta.url), FILES = {};
-for (const [u, f, t] of [['/', 'index.html', 'text/html'], ['/app.js', 'app.js', 'text/javascript'], ['/app.css', 'app.css', 'text/css']]) { try { FILES[u] = [fs.readFileSync(new URL(f, PUB)), t + '; charset=utf-8']; } catch { /* serveri punon edhe pa lojën */ } }
+for (const [u, f, t] of [['/', 'index.html', 'text/html'], ['/app.js', 'app.js', 'text/javascript'], ['/app.css', 'app.css', 'text/css'], ['/privatesia.html', 'privatesia.html', 'text/html'], ['/kushtet.html', 'kushtet.html', 'text/html']]) { try { FILES[u] = [fs.readFileSync(new URL(f, PUB)), t + '; charset=utf-8']; } catch { /* serveri punon edhe pa lojën */ } }
 const srv = http.createServer((q, r) => {
   const H = { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, end = (c, o) => { r.writeHead(c, H); r.end(JSON.stringify(o)); }, f = API[q.url];
   if (!f || q.method !== 'POST') { const p = FILES[q.url.split('?')[0]]; if (p) { r.writeHead(200, { 'content-type': p[1], 'cache-control': 'no-cache', 'x-robots-tag': 'noindex' }); r.end(q.method === 'HEAD' ? undefined : p[0]); return; } r.writeHead(q.url === '/health' ? 200 : 404, { 'content-type': 'text/plain' }); r.end(q.url === '/health' ? 'ok' : 'nuk u gjet'); return; }

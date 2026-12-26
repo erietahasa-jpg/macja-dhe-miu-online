@@ -169,6 +169,7 @@ function drawSettings() {
   const rs = el('button', 'row', L('reset')); rs.style.color = '#a51d35'; let armed = false;
   rs.onclick = () => { if (!armed) { armed = true; rs.textContent = L('sure'); return; } save.stars = []; save.endless = 0; save.tips = []; save.look = art.freshLook(); photo.reset(); save.pow = freshPow(); if (save.p.world) career.drop().catch(() => {}); save.p = freshP(); shop.sync(); store(); rs.textContent = L('done'); armed = false; };
   if (ads.privacy) { const p = el('button', 'row', L('adPriv')); p.onclick = ads.privacyForm; box.append(p); }
+  if (__LEGAL__) { const p = el('button', 'row', L('legal')); p.onclick = () => { snd.sfx('tap'); const d = el('div', 'legal'); d.innerHTML = __LEGAL__[save.set.lang === 'sq' ? 'sq' : 'en']; d.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); open([d], [[L('back'), close]], close); }; box.append(p); }
   box.append(lang, rs, ...(ONLINE ? [el('p', '', L('privacy'))] : []));
 }
 function pickLang() {

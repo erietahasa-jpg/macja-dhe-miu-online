@@ -1,3 +1,8 @@
 node_modules/
+web/dist/
+web/android/keystore.properties
+*.keystore
+*.jks
+.DS_Store
 renditja.json*
 foto-te-ndaluara.json

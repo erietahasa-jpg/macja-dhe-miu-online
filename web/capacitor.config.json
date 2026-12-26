@@ -1,0 +1,23 @@
+{
+  "appId": "com.erieta.almostcaught",
+  "appName": "Almost Caught",
+  "webDir": "www",
+  "backgroundColor": "#20193f",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "includePlugins": [
+      "@capacitor/app",
+      "@capacitor/haptics",
+      "@capacitor/preferences",
+      "@capacitor/splash-screen"
+    ]
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#20193f",
+      "showSpinner": false
+    }
+  }
+}

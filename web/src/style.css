@@ -175,3 +175,6 @@ h1,h2,p{margin:0}
 #bDaily.new::after{right:3px;top:3px}
 
 #tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:7px}.day .btn:not(.ad){color:var(--ink)}.week{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}.week canvas{width:26px!important;height:26px!important}
+
+.legal{text-align:left;max-height:58vh;overflow:auto;touch-action:pan-y;font-weight:500;font-size:15px;line-height:1.45;-webkit-user-select:text;user-select:text}.legal h1,.legal h2{font-size:21px;line-height:1.15;margin:14px 0 6px;text-align:left}.legal p,.legal li{margin:0 0 9px;text-align:left;font-size:15px}.legal ul{padding-left:18px;margin:0}.legal a{color:#1f5fae;overflow-wrap:anywhere}
+.legal strong{font-size:inherit!important}
