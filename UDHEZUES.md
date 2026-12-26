@@ -41,6 +41,9 @@ keyPassword=FJALËKALIMI
 Ruaje çelësin dhe fjalëkalimin në një vend të sigurt. Mos i ngarko kurrë në GitHub (`.gitignore` i përjashton).
 
 Për ta nënshkruar në GitHub Actions, shto te *Settings → Secrets*: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.keystore`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`.
+Në Windows (PowerShell), teksti për `ANDROID_KEYSTORE_BASE64` kopjohet me: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("release.keystore")) | Set-Clipboard`
+
+Çdo ngarkim te dega `android` ndërton APK dhe AAB, pastaj i provon në një telefon virtual (`web/scripts/android-smoke.mjs`): hapjen, dyqanin, një reklamë prove dhe një nivel.
 
 ### Skedari për Google Play
 ```
