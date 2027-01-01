@@ -101,7 +101,7 @@ const give = (k, n) => { save.pow.n[k] = (save.pow.n[k] || 0) + n; };
 function drawPowers(box) {
   const T = TEXT[save.set.lang], P = save.pow; box.append(el('p', 'hint', L('powTip')), giftCard(drawFits)); const g = el('div', 'pows');
   POWERS.forEach((k, i) => { const on = P.eq.includes(k), b = el('button', 'pw1' + (on ? ' on' : '')), t = el('div'); t.append(el('strong', '', T.powNames[i]), el('small', '', T.powTips[i])); b.append(pic(k, 58), t, el('b', '', '×' + (P.n[k] || 0))); b.setAttribute('aria-pressed', on);
-    b.onclick = () => { if (on) P.eq = P.eq.filter(x => x !== k); else P.eq = [...P.eq, k].slice(-3); store(); snd.sfx('tap'); drawFits(); }; g.append(b); }); box.append(g);
+    b.onclick = () => { if (on) P.eq = P.eq.filter(x => x !== k); else P.eq = [...P.eq, k].slice(-3); store(); snd.sfx('tap'); drawFits(); }; if (!powAds()) { g.append(b); return; } const r = el('div', 'pwr'), a = el('button', 'btn ad', '+1'); a.insertAdjacentHTML('afterbegin', FILM); a.setAttribute('aria-label', `${T.powNames[i]}: ${L('adPow')}`); a.onclick = async () => { snd.sfx('tap'); if (await adPower(a, k) && screen === 'fits') drawFits(); }; r.append(b, a); g.append(r); }); box.append(g);
 }
 // Dhurata e ditës: një fuqi tjetër çdo ditë, +1 falas dhe +2 me reklamë
 function giftCard(redraw) {
@@ -251,7 +251,16 @@ function begin(l, lives) {
   }; step();
 }
 function iris() { if (calm.matches) return; const e = $('#iris'); e.className = ''; void e.offsetWidth; e.className = 'go'; }
-function start(i) { ads.before(() => { mode = null; endless = null; lvl = i; begin(LV[i], 3); }); }
+// Çdo ambient i ri nis me një ofertë (një herë për ambient): reklamë për 2 fuqi që ndihmojnë aty
+const WPOW = ['', 'shield', 'hide', 'jump', 'magnet', 'speed', 'slow', 'shield', 'magnet', 'jump', 'hide', 'magnet', 'freeze', 'jump', 'shield'], FIRST = art.WORLD.map((_, k) => art.WORLD.slice(0, k).reduce((a, b) => a + b, 0));
+function start(i) {
+  const k = FIRST.indexOf(i), go = () => { mode = null; endless = null; lvl = i; begin(LV[i], 3); };
+  if (k > 0 && ads.ADS && !save.stars[i] && !save.x.wg.includes(k)) { worldOffer(k, go); return; } ads.before(go);
+}
+function worldOffer(k, go) { // kush thotë „jo" hyn menjëherë, pa reklamë tjetër
+  const p = WPOW[k], enter = () => { save.x.wg.push(k); store(); go(); };
+  open([el('h2', '', TEXT[save.set.lang].worlds[k]), pic(p, 110), el('p', '', L('newWorld', pname(p))), el('p', '', TEXT[save.set.lang].powTips[POWERS.indexOf(p)])], [[L('play'), enter, 'cont'], [L('adWorld'), async b => { if (b.disabled) return; b.disabled = true; if (await watch()) { give(p, 2); if (!save.pow.eq.includes(p)) save.pow.eq = [...save.pow.eq, p].slice(-3); enter(); } else b.disabled = false; }, 'ad']], () => show('levels'));
+}
 // Poki: lojtari i ri hyn menjëherë në nivelin e parë; loja nis me prekjen e parë
 function firstPlay() {
   save.tips.push('cheese'); lvl = 0; begin(LV[0], 3); waiting = true; const h = $('#hint'); h.className = matchMedia('(pointer:coarse)').matches ? 'on touch' : 'on';
@@ -259,12 +268,17 @@ function firstPlay() {
 function startEndless() { ads.before(() => { mode = null; endless = { round: 1, score: 0, seed: (Math.random() * 1e6) | 0 }; begin(endlessLevel(1, endless.seed), 1); }); }
 // Fuqitë në lojë: te nivelet dhe „Pa fund" tuat, te Sfida e ditës ajo që jep dita
 let loan = null;
-const usable = () => (mode ? (mode.kind === 'daily' ? [loan.k] : mode.kind === 'lab' ? save.pow.eq.filter(k => save.pow.n[k] > 0 || used.has(k)) : []) : save.pow.eq.filter(k => save.pow.n[k] > 0 || used.has(k))), left = k => (loan ? loan.n : save.pow.n[k] || 0); let used = new Set();
+const POW_ADS = 6, powAds = () => { const o = save.x.pw, d = dayKey(); if (o.d !== d) { o.d = d; o.n = 0; } return ads.ADS && o.n < POW_ADS; }; // fuqi me reklamë në ditë
+async function adPower(b, k) { if (b.disabled) return false; b.disabled = true; if (!await watch()) { b.disabled = false; return false; } powAds(); save.x.pw.n++; give(k, 1); store(); snd.sfx('open'); return true; }
+function askPower(k) { // loja ndalet, lojtari vendos vetë
+  const g = game; paused = true; open([el('h2', '', pname(k)), pic(k, 110), el('p', '', TEXT[save.set.lang].powTips[POWERS.indexOf(k)])], [[L('resume'), resume, 'cont'], [L('adPow'), async b => { if (await adPower(b, k) && game === g) { powerBar(); resume(); } }, 'ad']], resume);
+}
+const usable = () => (mode ? (mode.kind === 'daily' ? [loan.k] : mode.kind === 'lab' ? save.pow.eq.filter(k => save.pow.n[k] > 0 || used.has(k) || powAds()) : []) : save.pow.eq.filter(k => save.pow.n[k] > 0 || used.has(k) || powAds())), left = k => (loan ? loan.n : save.pow.n[k] || 0); let used = new Set();
 function powerBar() {
-  const b = $('#pows'), L1 = usable(); b.replaceChildren(...L1.map((k, i) => { const x = el('button', 'pwb'), n = left(k); x.append(pic(k, 46), el('b', '', n)); x.disabled = !n; x.setAttribute('aria-label', `${pname(k)} (${n}), ${i + 1}`); x.onpointerdown = e => { e.stopPropagation(); }; x.onclick = () => usePower(i); return x; })); b.hidden = !L1.length;
+  const b = $('#pows'), L1 = usable(); b.replaceChildren(...L1.map((k, i) => { const x = el('button', 'pwb'), n = left(k); x.append(pic(k, 46), el('b', '', n || (loan || !powAds() ? n : '+1'))); x.disabled = !n && (!!loan || !powAds()); if (!n && !x.disabled) { x.classList.add('more'); x.insertAdjacentHTML('beforeend', FILM); } x.setAttribute('aria-label', `${pname(k)} (${n}), ${i + 1}`); x.onpointerdown = e => { e.stopPropagation(); }; x.onclick = () => usePower(i); return x; })); b.hidden = !L1.length;
 }
 function usePower(i) {
-  const k = usable()[i]; if (!k || !left(k) || paused || waiting || !game || game.net || !game.use(k)) return; if (loan) loan.n--; else { save.pow.n[k]--; used.add(k); store(); }
+  const k = usable()[i]; if (!k || paused || waiting || !game || game.net || !['ready', 'play'].includes(game.state)) return; if (!left(k)) { if (!loan && powAds()) askPower(k); return; } if (!game.use(k)) return; if (loan) loan.n--; else { save.pow.n[k]--; used.add(k); store(); }
   const p = game.pos(game.mouse); burst(p.x, p.y, powCol(k), 22); say(p.x, p.y - 0.3, pname(k), '#fff', 0.85, 1.2); buzz(true); powerBar();
 }
 function hud() {

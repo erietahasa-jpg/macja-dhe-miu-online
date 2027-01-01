@@ -118,6 +118,8 @@ Janë gati me **reklama prove**, që nuk paguajnë. Provoji të gjitha pa telefo
 | Personazhet | Vish sot një veshje të mbyllur |
 | 3 humbje te i njëjti nivel | Kalo nivelin |
 | Kundër kohës | +15 sekonda, 2 herë për lojë |
+| Mbaron një fuqi gjatë lojës, ose te skeda „Fuqitë" | +1 fuqi, deri në 6 në ditë (`POW_ADS` te `web/src/main.js`). Jo te Sfida e ditës dhe Turneu |
+| Ambient i ri (14 herë) | +2 fuqi para nivelit të parë të ambientit, një herë për ambient |
 | Fuqia e ditës | Falas +1; me reklamë +2. Çdo ditë një fuqi tjetër |
 | Sfida e ditës | Pas fitores së parë: reklamë për ta dyfishuar shpërblimin |
 | Mes niveleve | Reklamë e plotë: pas nivelit 5, jo më shpesh se çdo 3 nisje dhe 90 sekonda |

@@ -4,7 +4,7 @@ import { POWERS } from './engine.js';
 import { dayKey, rushLevel, bonusLevel, labLevel } from './generator.js';
 import * as ads from './ads.js';
 export const PRICE = { power: 60, life: 90 }, AD_COINS = 40, AD_COINS_MAX = 5, ROOM_MAX = 3, RUSH_TIME = 40, RUSH_NEXT = 10, RUSH_AD = 15, ROOM_TIME = 20;
-export const freshX = () => ({ coins: 0, chest: { d: '', got: [] }, ac: { d: '', n: 0 }, room: { d: '', n: 0 }, tryon: { d: '', k: [] }, got: [], skip: [], rush: 0, lab: { size: 1, cats: 2, speed: 1, ex: [] } });
+export const freshX = () => ({ coins: 0, chest: { d: '', got: [] }, ac: { d: '', n: 0 }, room: { d: '', n: 0 }, tryon: { d: '', k: [] }, got: [], skip: [], pw: { d: '', n: 0 }, wg: [], rush: 0, lab: { size: 1, cats: 2, speed: 1, ex: [] } });
 
 export function setup(X) {
   const { $, el, icon, L, T, open, close, show, save, store, snd, M } = X, S = () => save.x, rnd = n => (Math.random() * n) | 0;
