@@ -9,8 +9,11 @@ export const ONLINE = !!SERVER || (!__POKI__ && !globalThis.Capacitor?.isNativeP
 export const CONTACT = '';
 
 // ---------- Fitimi (vetëm Android)
-// PARA PUBLIKIMIT: vendos njësitë e tua nga admob.google.com dhe testing: false. ID-ja e aplikacionit shkon te AndroidManifest.xml.
-// Këto janë ID-të zyrtare të provës së Google: nuk paguajnë dhe nuk rrezikojnë llogarinë.
-export const ADMOB = { testing: true, rewarded: 'ca-app-pub-3940256099942544/5224354917', interstitial: 'ca-app-pub-3940256099942544/1033173712' };
+// Reklamat e vërteta hyjnë vetëm kur ndërtohet me ADS_LIVE=1 (skedari .aab për Google Play).
+// Çdo ndërtim tjetër përdor ID-të zyrtare të provës së Google, që nuk paguajnë dhe nuk rrezikojnë llogarinë.
+// ID-ja e aplikacionit është te AndroidManifest.xml.
+export const ADMOB = __ADS_LIVE__
+  ? { testing: false, rewarded: 'ca-app-pub-4698115342613986/4961426758', interstitial: 'ca-app-pub-4698115342613986/2164495149' }
+  : { testing: true, rewarded: 'ca-app-pub-3940256099942544/5224354917', interstitial: 'ca-app-pub-3940256099942544/1033173712' };
 // Krijo të njëjtat ID te Play Console → Monetize → One-time products. Çmimin e vendos atje.
 export const PRODUCTS = { noAds: 'pa_reklama', starter: 'paketa_fillestare' };

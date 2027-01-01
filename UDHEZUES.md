@@ -129,7 +129,7 @@ Janë gati me **reklama prove**, që nuk paguajnë. Provoji të gjitha pa telefo
 **AdMob**
 1. Hap llogari te admob.google.com → *Apps → Add app → Android*.
 2. Krijo dy njësi: *Rewarded* dhe *Interstitial*.
-3. ID-në e aplikacionit (me `~`) vendose te `web/android/app/src/main/AndroidManifest.xml`. ID-të e njësive (me `/`) te `ADMOB` në `web/src/config.js`, dhe `testing: false`.
+3. ID-të janë vendosur: e aplikacionit te `AndroidManifest.xml`, e njësive te `ADMOB` në `web/src/config.js`. GitHub nxjerr APK-në me reklama prove dhe AAB-në me reklamat e vërteta (`ADS_LIVE=1`).
 4. Te *Privacy & messaging* krijo mesazhin e pëlqimit për Evropën (GDPR). Loja e shfaq vetë. Loja është 13+: lexo rregullat e Google për përdoruesit nën moshën e pëlqimit.
 5. Pas publikimit lidh aplikacionin me faqen e tij në Play dhe vendos `app-ads.txt` në faqen tënde të zhvilluesit.
 6. **Mos shtyp kurrë reklamat e tua të vërteta.** Për prova regjistro telefonin si *test device* në AdMob. Përndryshe Google mund të mbyllë llogarinë.

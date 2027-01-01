@@ -10,7 +10,7 @@ for (const f of ['privatesia', 'kushtet']) {
   legal.sq += a.replace(/<a href="kushtet.html">(.*?)<\/a>/g, '$1'); legal.en += b.replace(/<a href="kushtet.html">(.*?)<\/a>/g, '$1'); if (MAIL && (online || (!poki && !demo))) fs.writeFileSync(`${out}/${f}.html`, h);
 }
 if (!MAIL && !poki) console.log('KUJDES: vendos CONTACT te src/config.js para Google Play');
-await build({ entryPoints: ['src/main.js'], bundle: true, minify: !dev, outfile: out + '/app.js', format: 'iife', target: ['es2020', 'safari15'], loader: { '.woff2': 'dataurl' }, define: { __DEV__: String(dev), __LEGAL__: JSON.stringify(MAIL && !poki ? legal : null), __POKI__: String(poki), __DEMO__: String(demo), __SERVER__: JSON.stringify(online ? 'self' : process.env.GAME_SERVER || '') } });
+await build({ entryPoints: ['src/main.js'], bundle: true, minify: !dev, outfile: out + '/app.js', format: 'iife', target: ['es2020', 'safari15'], loader: { '.woff2': 'dataurl' }, define: { __DEV__: String(dev), __ADS_LIVE__: String(process.env.ADS_LIVE === '1' && !dev && !poki && !online && !demo), __LEGAL__: JSON.stringify(MAIL && !poki ? legal : null), __POKI__: String(poki), __DEMO__: String(demo), __SERVER__: JSON.stringify(online ? 'self' : process.env.GAME_SERVER || '') } });
 let html = fs.readFileSync('src/index.html', 'utf8');
 if (poki) { // versioni për poki.com: emër anglisht dhe SDK-ja e tyre
   html = html.replace('<html lang="sq">', '<html lang="en">').replace(/<title>.*<\/title>/, '<title>Almost Caught</title>').replace(/<meta name="claude:search"[^>]*>\n/, '').replace('<link rel="stylesheet"', '<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>\n<link rel="stylesheet"');

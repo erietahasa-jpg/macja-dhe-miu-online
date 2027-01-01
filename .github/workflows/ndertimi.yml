@@ -29,7 +29,16 @@ jobs:
         env:
           PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      - run: chmod +x gradlew && ./gradlew assembleDebug bundleRelease
+      - name: APK për provë (reklama prove)
+        run: chmod +x gradlew && ./gradlew assembleDebug
+        working-directory: web/android
+      - name: Loja me reklamat e vërteta
+        run: npm run sync:android && grep -q 4698115342613986/4961426758 android/app/src/main/assets/public/app.js && ! grep -q 3940256099942544 android/app/src/main/assets/public/app.js
+        env:
+          ADS_LIVE: '1'
+          GAME_SERVER: ${{ vars.GAME_SERVER }}
+      - name: AAB për Google Play
+        run: ./gradlew bundleRelease
         working-directory: web/android
       - uses: actions/upload-artifact@v4
         with:
