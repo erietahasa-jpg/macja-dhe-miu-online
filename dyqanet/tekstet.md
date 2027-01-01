@@ -16,12 +16,13 @@ Shtoji te përkthimet e faqes së dyqanit, në Play Console dhe në App Store Co
 
 ## Google Play: shqip
 **Emri (deri 30):** Gati të kapa: Macja dhe Miu
-**Përshkrimi i shkurtër (deri 80):** Mblidh djathin, mashtro macet dhe arri te strofulla. 100 nivele pa internet!
+**Përshkrimi i shkurtër (deri 80):** Mblidh djathin, mashtro macet dhe arri te strofulla. 150 nivele pa internet!
 
 **Përshkrimi i plotë:**
 Nata ka rënë, hëna duket si djathë dhe macet kanë dalë për gjah. Ndihmo miun të mbledhë gjithë djathin dhe të arrijë te strofulla para se ta kapin!
 
-• 100 nivele në 10 botë: nga Kuzhina te Plazhi, Shkretëtira dhe Hapësira
+• 150 nivele në 15 botë: nga Kuzhina te Xhungla, Vullkani dhe Qyteti i maceve
+• Kundër kohës, Dhoma e thesarit dhe „Labirinti im", ku e ndërton vetë sfidën
 • 7 fuqi: padukshmëri, magnet, mburojë, ngrirje e të tjera
 • 3 mace me sjellje të ndryshme: e përgjumura, gjuetarja dhe dinakja
 • Qumësht që i ndal macet, spec djegës që të jep shpejtësi, tunele, dyer dhe errësirë
@@ -39,12 +40,13 @@ Nata ka rënë, hëna duket si djathë dhe macet kanë dalë për gjah. Ndihmo m
 
 ## Google Play: English
 **Name (30):** Almost Caught: Cat & Mouse
-**Short:** Grab the cheese, outsmart the cats and reach the mouse hole. 100 offline levels!
+**Short:** Grab the cheese, outsmart the cats and reach the mouse hole. 150 offline levels!
 
 **Full:**
 Night has fallen, the moon looks like cheese and the cats are out hunting. Help the mouse grab all the cheese and reach its hole before it gets caught!
 
-• 100 levels in 10 worlds: from the Kitchen to the Beach, the Desert and Space
+• 150 levels in 15 worlds: from the Kitchen to the Jungle, the Volcano and Cat city
+• Beat the clock, raid the Treasure room, or build your own maze
 • 7 powers: invisibility, magnet, shield, freeze and more
 • 3 cats that think differently: the sleepy one, the hunter and the sly one
 • Milk that stops the cats, hot peppers for speed, tunnels, doors and darkness
