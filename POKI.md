@@ -6,7 +6,7 @@ Skedari për ngarkim: `almost-caught-poki.zip`. Për ta ndërtuar vetë: `cd web
 - Emri është „Almost Caught", njësoj si kudo.
 - Lojtari i ri hyn drejt në nivelin e parë dhe loja nis me prekjen e parë.
 - Reklama mes niveleve: vendos vetë Poki kur shfaqen.
-- Reklama me shpërblim: +1 jetë pas humbjes (një herë për ndeshje) dhe pikë x2 pas fitores. Jo te sfida e ditës, që të jetë e barabartë për të gjithë.
+- Reklama me shpërblim: +1 jetë pas humbjes (një herë për ndeshje) dhe monedha x3 pas fitores. Gjithashtu: arkat e ditës, Dhoma e thesarit, +40 monedha, vish sot një veshje, kalo nivelin pas 3 humbjesh, +15 sekonda te „Kundër kohës". Jo te sfida e ditës, që të jetë e barabartë për të gjithë.
 - Loja online dhe renditja botërore janë fshehur, sepse Poki bllokon lidhjet e jashtme dhe për server kërkon politikë privatësie. Për t'i shtuar: `GAME_SERVER=wss://... npm run build:poki`, vendos `privatesia.html` në internet dhe njofto Poki-n.
 
 ## Hapat
@@ -16,7 +16,7 @@ Skedari për ngarkim: `almost-caught-poki.zip`. Për ta ndërtuar vetë: `cd web
 4. **Lexo kontratën para se ta pranosh.** Poki kërkon ekskluzivitet në web: pas pranimit loja nuk duhet të jetë në portale të tjera. Pyeti edhe për faqen publike në Claude dhe adresën në Render. Dyqanet e aplikacioneve lejohen.
 
 ## Përshkrimi (anglisht)
-**Almost Caught** is a cat-and-mouse maze chase. Grab every piece of cheese, dodge the cats and dash through the door! Thirsty cats stop for milk, hot peppers make you fly, and tunnels are your secret escape. Play 100 levels in ten worlds, win five tournament cups, use seven powers, take on a daily challenge with a new twist and unlock 14 characters, from Water & Fire to Fish & Shark.
+**Almost Caught** is a cat-and-mouse maze chase. Grab every piece of cheese, dodge the cats and dash through the door! Thirsty cats stop for milk, hot peppers make you fly, and tunnels are your secret escape. Play 150 levels in fifteen worlds, race the clock, build your own maze, win five tournament cups, use seven powers, take on a daily challenge with a new twist and unlock 14 characters, from Water & Fire to Fish & Shark.
 
 **Controls:** arrow keys or WASD. On mobile, swipe. Esc pauses the game.
 **Tags:** maze, cat, mouse, animal, arcade, skill, chase

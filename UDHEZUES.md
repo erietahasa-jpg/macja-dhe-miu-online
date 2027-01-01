@@ -111,7 +111,13 @@ Janë gati me **reklama prove**, që nuk paguajnë. Provoji të gjitha pa telefo
 | Ku | Çfarë |
 |---|---|
 | Humbe të gjitha jetët | Pas çdo humbjeje, reklamë me zgjedhje: +1 jetë ose +15 sekonda pa u kapur (`EXTRA` te `web/src/main.js`). Jo te Sfida e ditës, që renditja të jetë e barabartë |
-| Fitove nivelin | Reklamë me shpërblim: pikë x2 |
+| Fitove nivelin | Reklamë me shpërblim: monedha x3 |
+| Çdo 5 nivele dhe te „Mënyrat" | Dhoma e thesarit, deri në 3 në ditë |
+| Arkat e ditës | Arka e dytë dhe e tretë |
+| Dyqani | +40 monedha, deri në 5 në ditë |
+| Personazhet | Vish sot një veshje të mbyllur |
+| 3 humbje te i njëjti nivel | Kalo nivelin |
+| Kundër kohës | +15 sekonda, 2 herë për lojë |
 | Fuqia e ditës | Falas +1; me reklamë +2. Çdo ditë një fuqi tjetër |
 | Sfida e ditës | Pas fitores së parë: reklamë për ta dyfishuar shpërblimin |
 | Mes niveleve | Reklamë e plotë: pas nivelit 5, jo më shpesh se çdo 3 nisje dhe 90 sekonda |
@@ -145,7 +151,7 @@ Jetët rezervë ruhen vetëm në telefon. Pas një riinstalimi paketa e jep për
 - Fuqitë zgjidhen te *Personazhet → Fuqitë* (deri në 3) dhe përdoren te nivelet dhe „Pa fund". Nuk punojnë te turnetë dhe loja online, që gara të jetë e barabartë.
 - Fitohen nga fuqia e ditës, nga 3 yje në një nivel, nga Sfida e ditës dhe nga 5 sfida të fituara në një javë.
 - Kohëzgjatja: `LAST` te `web/src/engine.js`. Rregullat e shtatë ditëve: `TWIST` te `web/src/generator.js`. Tekstet: `web/src/i18n-world.js`.
-- `npm run levels` ruan 40 nivelet e para dhe krijon nivelet 41–100. Nëse i ndryshon pas publikimit, yjet e lojtarëve mbeten te numri i nivelit.
+- `npm run levels` ruan 100 nivelet e para dhe krijon nivelet 101–150. Nëse i ndryshon pas publikimit, yjet e lojtarëve mbeten te numri i nivelit.
 
 ## 11. Ndryshime
 - Nivelet: `web/scripts/make-levels.js`, pastaj `npm run levels` dhe `npm test`. Çdo nivel provohet 40 herë nga një lojtar automatik.

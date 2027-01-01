@@ -51,16 +51,16 @@ export function setup(X) {
     if (m.kind === 'daily') {
       if (P().daily.d !== m.d) P().daily = { d: m.d, best: 0 }; const rec = pts > P().daily.best, first = P().daily.best === 0; if (rec) P().daily.best = pts;
       const st = g.stars(), prize = won && !days()[m.d] ? powerOf(m.d) : null, w = weekOf(m.d); let bonus = false; if (won) days()[m.d] = Math.max(days()[m.d] || 0, st);
-      if (prize) X.give(prize, 2); if (wonIn(w) >= 5 && save.pow.week !== w[0]) { save.pow.week = w[0]; bonus = true; for (const k of POWERS) X.give(k, 1); }
+      const cn = X.earn(won ? (prize ? 30 : 5) : 2); if (prize) X.give(prize, 2); if (wonIn(w) >= 5 && save.pow.week !== w[0]) { save.pow.week = w[0]; bonus = true; for (const k of POWERS) X.give(k, 1); }
       for (const k of Object.keys(days())) if (k < w[0]) delete days()[k];
       const xp = M.gain((first ? 50 : 5) + (won ? 20 : 0)); X.after(); push();
-      open([el('h2', '', L(won ? 'won' : 'lost')), won ? X.starRow(st) : icon(100, c => medal(c, 'streak', 1)), el('p', 'big', L('yours', pts)), el('p', '', rec && !first ? L('record') : L('todayBest', P().daily.best)), X.xpTag(xp), ...(prize ? [X.prizeTag(prize, 2)] : []), ...(bonus ? [el('p', 'big', L('weekDone'))] : [])], [...(prize ? X.adBtn(L('adMore'), async b => { if (b.done) return; b.done = true; if (await X.watch()) { X.give(prize, 2); store(); $('.prize')?.replaceWith(X.prizeTag(prize, 4)); b.remove(); } else b.done = false; }) : []), [L('again'), playDaily], ...(ONLINE ? [[N.ptabs[2], () => { tab = 2; board = 1; show('prof'); }]] : []), [L('home'), () => show('home')]], () => show('home')); if (won && rec) confetti(); return;
+      open([el('h2', '', L(won ? 'won' : 'lost')), won ? X.starRow(st) : icon(100, c => medal(c, 'streak', 1)), el('p', 'big', L('yours', pts)), el('p', '', rec && !first ? L('record') : L('todayBest', P().daily.best)), X.xpTag(xp), X.coinTag(cn), ...(prize ? [X.prizeTag(prize, 2)] : []), ...(bonus ? [el('p', 'big', L('weekDone'))] : [])], [...(prize ? X.adBtn(L('adMore'), async b => { if (b.done) return; b.done = true; if (await X.watch()) { X.give(prize, 2); store(); $('.prize')?.replaceWith(X.prizeTag(prize, 4)); b.remove(); } else b.done = false; }) : []), [L('again'), playDaily], ...(ONLINE ? [[N.ptabs[2], () => { tab = 2; board = 1; show('prof'); }]] : []), [L('home'), () => show('home')]], () => show('home')); if (won && rec) confetti(); return;
     }
     const ok = won && pts > m.goal, score = [el('p', 'big', `${L('yours', pts)}`), el('p', '', L('goal', m.goal))];
     if (!ok) { lose(); const xp = M.gain(5 + m.k * 3); X.after(); push(); open([el('h2', '', L('matchLost')), icon(120, c => foe(c, m.foe)), ...score, X.xpTag(xp)], [[L('again'), () => intro(m.k, 0)], [L('cups'), () => show('cups')]], () => show('cups')); return; }
-    M.count('match'); let xp = 30 * (m.k + 1);
-    if (m.s < 2) { P().cup = { k: m.k, s: m.s + 1, v: (Math.random() * 3) | 0 }; xp = M.gain(xp); X.after(); push(); open([el('h2', '', L('matchWon')), icon(96, c => art.mouse(c, 0, false, X.mine('r'))), ...score, X.xpTag(xp)], [[L('nextMatch'), () => intro(m.k, m.s + 1)], [L('cups'), () => show('cups')]], () => show('cups')); confetti(); return; }
-    P().cup = null; P().cups[m.k]++; xp = M.gain(xp + 150 * (m.k + 1)); X.after(); push(); open([el('h2', '', L('cupWon')), icon(150, c => trophy(c, m.k + 1)), el('p', 'big', N.cupNames[m.k]), X.xpTag(xp)], [[L('cups'), () => show('cups')], [L('home'), () => show('home')]], () => show('cups')); confetti();
+    M.count('match'); const cn = X.earn(15 * (m.k + 1) * (m.s === 2 ? 3 : 1)); let xp = 30 * (m.k + 1);
+    if (m.s < 2) { P().cup = { k: m.k, s: m.s + 1, v: (Math.random() * 3) | 0 }; xp = M.gain(xp); X.after(); push(); open([el('h2', '', L('matchWon')), icon(96, c => art.mouse(c, 0, false, X.mine('r'))), ...score, X.xpTag(xp), X.coinTag(cn)], [[L('nextMatch'), () => intro(m.k, m.s + 1)], [L('cups'), () => show('cups')]], () => show('cups')); confetti(); return; }
+    P().cup = null; P().cups[m.k]++; xp = M.gain(xp + 150 * (m.k + 1)); X.after(); push(); open([el('h2', '', L('cupWon')), icon(150, c => trophy(c, m.k + 1)), el('p', 'big', N.cupNames[m.k]), X.xpTag(xp), X.coinTag(cn)], [[L('cups'), () => show('cups')], [L('home'), () => show('home')]], () => show('cups')); confetti();
   }
   // ---------- Profili
   function profile() {

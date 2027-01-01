@@ -9,10 +9,10 @@ export const PAIR_NEED = [0, 0, 0, 0, 10, 20, 30, Infinity]; // yjet për çdo �
 export const COLORS = [null, '#e8404f', '#f58a2c', '#58b84c', '#1fa99a', '#3f7be0', '#8a55d9', '#f07fb4', '#3d4152', '#eef0f5', '#f7b51e'];
 export const OPTIONS = { // emri i pjesës → [çelësi, yjet]
   col: COLORS.map((c, i) => [i, i === 10 ? 105 : 0]),
-  hat: [['none', 0], ['party', 0], ['bow', 0], ['straw', 18], ['plis', 32], ['bandana', 50], ['wizard', 62], ['crown', 75], ['horns', Infinity]] /* Infinity = vetëm te dyqani */,
+  hat: [['none', 0], ['party', 0], ['bow', 0], ['straw', 18], ['plis', 32], ['bandana', 50], ['wizard', 62], ['crown', 75], ['horns', Infinity], ['chef', { c: 200 }], ['pirate', { c: 300 }], ['phones', { c: 400 }], ['halo', { c: 600 }]] /* Infinity = vetëm te dyqani, {c} = me monedha */,
   face: [['none', 0], ['glasses', 0], ['shades', 5], ['moustache', 12], ['patch', 25]],
   neck: [['none', 0], ['bowtie', 0], ['scarf', 8], ['chain', 40]],
-  trail: [['none', 0], ['spark', 0], ['bubble', 6], ['heart', 15], ['flame', 28], ['rainbow', 60]],
+  trail: [['none', 0], ['spark', 0], ['bubble', 6], ['heart', 15], ['flame', 28], ['rainbow', 60], ['leaf', { c: 150 }], ['coins', { c: 500 }]],
 };
 export const freshLook = () => ({ r: { sp: 0, col: 0, hat: 'none', face: 'none', neck: 'none', trail: 'none' }, c: { sp: 0, col: 0, hat: 'none', face: 'none', neck: 'none' } });
 
@@ -141,6 +141,10 @@ function wear(c, L, s, big, up) {
   if (h === 'bandana') { tri(c, [[-0.02, 0.02], [0.13, 0.16 + s * 0.02], [0.15, 0.03]], '#1a2a57'); ell(c, 0, -0.1, 0.17, 0.12, '#1a2a57'); ell(c, 0, -0.11, 0.155, 0.105, '#2f56b5'); for (const [x, y] of [[-0.09, -0.12], [0, -0.16], [0.09, -0.12], [-0.04, -0.07], [0.05, -0.07]]) ell(c, x, y, 0.016, 0.016, '#fff'); }
   if (h === 'wizard') { ell(c, 0, -0.1, 0.24, 0.13, '#2a1766'); ell(c, 0, -0.11, 0.22, 0.11, '#4a2fa8'); tri(c, [[-0.13, -0.1], [0.13, -0.1], [0.06 + s * 0.015, 0.24]], '#3a2390'); for (const [x, y] of [[-0.04, -0.05], [0.05, 0], [0.04, 0.1]]) ell(c, x, y, 0.017, 0.017, '#ffe14d'); }
   if (h === 'horns') { for (const q of [-1, 1]) for (const [w, f] of [[0.085, '#a08a62'], [0.055, '#fff3d6']]) { c.strokeStyle = f; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(q * 0.12, -0.08); c.quadraticCurveTo(q * 0.29, -0.09, q * 0.27, 0.12); c.stroke(); } ell(c, 0, -0.09, 0.165, 0.12, '#5a3417'); ell(c, 0, -0.1, 0.145, 0.1, '#a8672f'); line(c, [[-0.13, -0.1], [0.13, -0.1]], 0.035, '#ffc93c'); }
+  if (h === 'chef') { ell(c, 0, -0.07, 0.15, 0.1, '#c9cfdb'); for (const [x, y] of [[-0.09, -0.12], [0.09, -0.12], [0, -0.16], [0, -0.08]]) ell(c, x, y, 0.095, 0.08, '#fff'); c.strokeStyle = '#d5dae6'; c.lineWidth = 0.014; c.beginPath(); c.arc(0, -0.1, 0.06, 0.4, 2.7); c.stroke(); }
+  if (h === 'pirate') { c.fillStyle = '#0f1220'; c.beginPath(); c.moveTo(-0.27, -0.1); c.quadraticCurveTo(-0.13, -0.3, 0, -0.27); c.quadraticCurveTo(0.13, -0.3, 0.27, -0.1); c.quadraticCurveTo(0, -0.02, -0.27, -0.1); c.fill(); c.fillStyle = '#2b3150'; c.beginPath(); c.moveTo(-0.22, -0.115); c.quadraticCurveTo(-0.1, -0.265, 0, -0.24); c.quadraticCurveTo(0.1, -0.265, 0.22, -0.115); c.quadraticCurveTo(0, -0.05, -0.22, -0.115); c.fill(); ell(c, 0, -0.16, 0.042, 0.038, '#fff'); for (const x of [-0.016, 0.016]) ell(c, x, -0.16, 0.01, 0.012, '#0f1220'); c.fillStyle = '#fff'; c.fillRect(-0.018, -0.128, 0.036, 0.016); }
+  if (h === 'phones') { c.strokeStyle = '#20193f'; c.lineWidth = 0.055; c.beginPath(); c.arc(0, -0.13, 0.17, Math.PI * 1.02, Math.PI * 1.98); c.stroke(); c.strokeStyle = '#46c7a8'; c.lineWidth = 0.025; c.beginPath(); c.arc(0, -0.13, 0.17, Math.PI * 1.02, Math.PI * 1.98); c.stroke(); for (const q of [-1, 1]) { ell(c, q * 0.18, -0.12, 0.058, 0.085, '#20193f'); ell(c, q * 0.185, -0.125, 0.036, 0.06, '#46c7a8'); } }
+  if (h === 'halo') { for (const [w, f] of [[0.065, '#b87c08'], [0.036, '#ffe98a']]) { c.strokeStyle = f; c.lineWidth = w; c.beginPath(); c.ellipse(0, -0.12, 0.165, 0.1, 0, 0, Math.PI * 2); c.stroke(); } }
   if (h === 'crown') { c.fillStyle = '#ffc93c'; c.strokeStyle = '#a86c06'; c.lineWidth = 0.022; c.lineJoin = 'round'; c.beginPath(); for (let i = 0; i < 14; i++) { const r = i % 2 ? 0.115 : 0.175, a = i * Math.PI / 7; c.lineTo(Math.cos(a) * r, -0.1 + Math.sin(a) * r * 0.85); } c.closePath(); c.fill(); c.stroke(); ell(c, 0, -0.1, 0.075, 0.062, '#c4243d'); }
   c.restore();
 }
@@ -185,5 +189,5 @@ export const ITEM_COLOR = ['#ffd84d', '#6cc3ff', '#ff9a3c', '#fbd3e6', '#ffc83c'
 // Grimcat që lë pas secili: [ngjyrat, sa shpesh, forma]
 export const AURA_C = [null, [['#ff7a1f', '#ffd23e'], 0.5], null, [['#d8f1ff', '#9fd4ef'], 0.2], [['#ffe98a', '#fff'], 0.15], null, [['#ffe14d', '#fff'], 0.25], [['#ff7a1f', '#ffd23e', '#8a8a8a'], 0.35]];
 export const AURA_R = [null, [['#7fc8ff', '#c9ebff'], 0.3], null, [['#d8f1ff'], 0.12], [['#ffd84d'], 0.2], null, [['#fff', '#c9f0ff'], 0.25], [['#ffe98a', '#fff'], 0.15]];
-export const TRAILS = { spark: ['#ffe14d', '#fff', '#ffb23e'], bubble: ['#bfe8ff', '#eaf8ff'], heart: ['#ff5a8a', '#ff9ec0'], flame: ['#ff5a1f', '#ffb21e', '#ffe45c'], rainbow: ['#ff4d5e', '#ff9d2e', '#ffe14d', '#4fd06a', '#4fa3ff', '#a562f0'] };
+export const TRAILS = { spark: ['#ffe14d', '#fff', '#ffb23e'], bubble: ['#bfe8ff', '#eaf8ff'], heart: ['#ff5a8a', '#ff9ec0'], flame: ['#ff5a1f', '#ffb21e', '#ffe45c'], rainbow: ['#ff4d5e', '#ff9d2e', '#ffe14d', '#4fd06a', '#4fa3ff', '#a562f0'], leaf: ['#58b84c', '#9bcd60', '#f0a92e'], coins: ['#ffc93c', '#ffe98a'] };
 export function heart(c, x, y, r) { c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.8, y - r * 0.2, x - r * 0.8, y - r * 1.4, x, y - r * 0.45); c.bezierCurveTo(x + r * 0.8, y - r * 1.4, x + r * 1.8, y - r * 0.2, x, y + r); c.fill(); }
