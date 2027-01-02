@@ -40,6 +40,14 @@ jobs:
       - name: AAB për Google Play
         run: ./gradlew bundleRelease
         working-directory: web/android
+      - name: Kontrolli i nënshkrimit
+        working-directory: web/android
+        run: |
+          A=$(ls app/build/outputs/bundle/release/*.aab)
+          if jarsigner -verify "$A" | grep -q '^jar verified'; then
+            echo "::notice title=Nënshkrimi::AAB i nënshkruar, $(keytool -printcert -jarfile "$A" | grep -m1 'SHA256:' | xargs)"
+          elif [ -n "$KS" ]; then echo "::error title=Nënshkrimi::AAB nuk është i nënshkruar"; exit 1
+          else echo "::warning title=Nënshkrimi::Mungon sekreti ANDROID_KEYSTORE_BASE64, AAB pa nënshkrim"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: android
