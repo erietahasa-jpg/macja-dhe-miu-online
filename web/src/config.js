@@ -5,8 +5,8 @@
 export const SERVER = __SERVER__ === 'self' ? location.origin.replace(/^http/, 'ws') : __SERVER__ || '';
 // Në portale, loja online dhe renditja botërore shfaqen vetëm kur ka server
 export const ONLINE = !!SERVER || (!__POKI__ && !globalThis.Capacitor?.isNativePlatform?.()); // në telefon pa server, butoni fshihet që të mos japë gabim
-// Emaili që shohin lojtarët te politika e privatësisë dhe kushtet. Bosh = rreshti „Privatësia dhe kushtet" fshihet. I DETYRUESHËM para Google Play.
-export const CONTACT = '';
+// Emaili që shohin lojtarët te politika e privatësisë dhe kushtet. Bosh = rreshti „Privatësia dhe kushtet" fshihet.
+export const CONTACT = 'almostcaught00@gmail.com';
 
 // ---------- Fitimi (vetëm Android)
 // Reklamat e vërteta hyjnë vetëm kur ndërtohet me ADS_LIVE=1 (skedari .aab për Google Play).
